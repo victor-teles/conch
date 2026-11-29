@@ -15,8 +15,13 @@ export interface SchemaCache {
 const keyOf = (connectionId: string, database: string): string =>
   `${connectionId}::${database}`;
 
+export interface Invalidates {
+  invalidate(connectionId: string): void;
+}
+
 export const createSchemaCache = (
-  pools: ConnectionPoolManager
+  pools: ConnectionPoolManager,
+  dependents: readonly Invalidates[] = []
 ): SchemaCache => {
   const entries = new Map<string, { value: SchemaInfo; expiresAt: number }>();
 
@@ -32,6 +37,9 @@ export const createSchemaCache = (
       return value;
     },
     invalidate(connectionId) {
+      for (const dependent of dependents) {
+        dependent.invalidate(connectionId);
+      }
       const prefix = `${connectionId}::`;
       for (const key of entries.keys()) {
         if (key.startsWith(prefix)) {

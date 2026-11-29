@@ -84,6 +84,14 @@ const KEY_CODES: Record<string, number> = {
   z: 6,
 };
 
+const FUNCTION_KEY = /^f(?:[1-9]|1[0-2])$/;
+
+export const isFunctionKey = (key: string): boolean =>
+  FUNCTION_KEY.test(key.toLowerCase());
+
+export const isKnownKey = (key: string): boolean =>
+  KEY_CODES[key.toLowerCase()] !== undefined;
+
 export const parseHotkeyCombo = (accelerator: string): HotkeyCombo | null => {
   const parts = accelerator
     .split("+")
@@ -91,7 +99,7 @@ export const parseHotkeyCombo = (accelerator: string): HotkeyCombo | null => {
     .filter(Boolean);
   const key = parts.at(-1);
   const keyCode = key === undefined ? undefined : KEY_CODES[key];
-  if (keyCode === undefined) {
+  if (key === undefined || keyCode === undefined) {
     return null;
   }
   const masks = new Set<number>();
@@ -103,6 +111,7 @@ export const parseHotkeyCombo = (accelerator: string): HotkeyCombo | null => {
     masks.add(mask);
   }
   const modifiers = [...masks].reduce((sum, mask) => sum + mask, 0);
-  // A system hot key with no modifier would swallow a plain key everywhere.
-  return modifiers === 0 ? null : { keyCode, modifiers };
+  // A system hot key with no modifier would swallow a plain key everywhere;
+  // an F-key is the exception people expect.
+  return modifiers === 0 && !isFunctionKey(key) ? null : { keyCode, modifiers };
 };

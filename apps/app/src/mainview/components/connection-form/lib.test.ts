@@ -128,6 +128,27 @@ describe("buildConnection", () => {
     expect(pg.trustServerCertificate).toBeUndefined();
   });
 
+  it("saves the TLS mode and keeps SRV to MongoDB", () => {
+    const pg = buildConnection({
+      ...INITIAL_STATE,
+      database: "app",
+      name: "x",
+      srv: true,
+      tlsMode: "require",
+    });
+    expect(pg.tls).toStrictEqual({ mode: "require" });
+    expect(pg.srv).toBeUndefined();
+
+    const mssql = buildConnection({
+      ...INITIAL_STATE,
+      database: "app",
+      name: "x",
+      tlsMode: "require",
+      type: "mssql",
+    });
+    expect(mssql.tls).toBeUndefined();
+  });
+
   it("includes mongodb authSource only when set", () => {
     const without = buildConnection({
       ...INITIAL_STATE,
@@ -171,6 +192,27 @@ describe("buildConnection", () => {
   });
 });
 
+describe("buildConnection — AI context", () => {
+  const base = { ...INITIAL_STATE, database: "app", name: "x" };
+
+  it("saves trimmed notes and drops empty ones", () => {
+    expect(
+      buildConnection({ ...base, aiNotes: "  revenue = paid orders \n" })
+        .aiNotes
+    ).toBe("revenue = paid orders");
+    expect(
+      buildConnection({ ...base, aiNotes: "   " }).aiNotes
+    ).toBeUndefined();
+  });
+
+  it("saves the value hints choice, and leaves it unset by default", () => {
+    expect(buildConnection(base).valueHints).toBeUndefined();
+    expect(
+      buildConnection({ ...base, valueHints: true }).valueHints
+    ).toBeTruthy();
+  });
+});
+
 describe("buildConnectionParams", () => {
   it("only carries connection-relevant fields", () => {
     const params = buildConnectionParams({
@@ -188,9 +230,47 @@ describe("buildConnectionParams", () => {
       host: "db.local",
       password: "p",
       port: 5433,
+      srv: undefined,
+      ssh: undefined,
+      tls: { mode: "off" },
       trustServerCertificate: undefined,
       type: "postgresql",
       username: "u",
+    });
+  });
+
+  it("carries the SSH tunnel", () => {
+    const params = buildConnectionParams({
+      ...INITIAL_STATE,
+      database: "app",
+      host: "db.internal",
+      sshHost: "bastion",
+      sshPort: "2222",
+      sshUser: "me",
+    });
+    expect(params.ssh).toStrictEqual({
+      host: "bastion",
+      identityFile: null,
+      port: 2222,
+      user: "me",
+    });
+  });
+
+  it("carries TLS and SRV for an Atlas connection", () => {
+    const params = buildConnectionParams({
+      ...INITIAL_STATE,
+      caCertPath: "/certs/atlas.pem",
+      database: "shop",
+      host: "cluster0.abcde.mongodb.net",
+      name: "x",
+      srv: true,
+      tlsMode: "verify",
+      type: "mongodb",
+    });
+    expect(params.srv).toBeTruthy();
+    expect(params.tls).toStrictEqual({
+      caCertPath: "/certs/atlas.pem",
+      mode: "verify",
     });
   });
 });

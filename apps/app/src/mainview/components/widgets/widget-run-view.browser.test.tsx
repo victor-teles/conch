@@ -2,7 +2,9 @@ import { describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
 import type { WidgetRunResult } from "@/lib/ipc";
+import type { CommandHandlers } from "@/test/ipc-mock";
 
+import { makeListed } from "@/test/action-fixtures";
 import { makeConnection } from "@/test/connection-fixture";
 import { ipcHandlerRegistry } from "@/test/ipc-handler-registry";
 import { mockLauncherIpc, renderWithConnections } from "@/test/launcher-ipc";
@@ -27,12 +29,14 @@ interface SetupOptions {
   runWidget?: RunHandler;
   widget?: ReturnType<typeof makeWidget>;
   connections?: ReturnType<typeof makeConnection>[];
+  handlers?: CommandHandlers;
 }
 
 const setup = ({
   runWidget = () => runResult(),
   widget = makeWidget(),
   connections = [analytics],
+  handlers = {},
 }: SetupOptions = {}) => {
   const calls = {
     ask: vi.fn(),
@@ -47,7 +51,7 @@ const setup = ({
   };
   mockLauncherIpc({
     connections,
-    handlers: { ...calls, listWidgets: () => [widget] },
+    handlers: { ...calls, listWidgets: () => [widget], ...handlers },
   });
   const onClose = vi.fn();
   const onEditInputs = vi.fn();
@@ -377,6 +381,40 @@ describe("widgetRunView actions", () => {
       "Delete",
     ]);
     expect(menu.element()).toMatchSnapshot();
+  });
+
+  it("offers no action authoring while experimental features are off", async () => {
+    const { screen } = await setup({
+      handlers: {
+        getExperimental: () => ({ enabled: false, hasActivity: false }),
+      },
+    });
+    const menu = await openMenu(screen);
+    await expect
+      .element(menu.getByRole("menuitem", { name: "Rename" }))
+      .toBeVisible();
+    expect(
+      menu.getByRole("menuitem", { name: "Add Action…" }).query()
+    ).toBeNull();
+    expect(
+      menu.getByRole("menuitem", { name: "Manage Actions…" }).query()
+    ).toBeNull();
+  });
+
+  it("keeps action editing for a widget that already has actions", async () => {
+    const { screen } = await setup({
+      handlers: {
+        getExperimental: () => ({ enabled: false, hasActivity: false }),
+        listActions: () => [makeListed()],
+      },
+    });
+    const menu = await openMenu(screen);
+    await expect
+      .element(menu.getByRole("menuitem", { name: "Add Action…" }))
+      .toBeVisible();
+    await expect
+      .element(menu.getByRole("menuitem", { name: "Manage Actions…" }))
+      .toBeVisible();
   });
 
   it("copies the rows as CSV with a row count", async () => {

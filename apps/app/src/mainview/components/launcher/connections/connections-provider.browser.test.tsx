@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { makeConnection } from "@/test/connection-fixture";
+import { emitIpcMessage } from "@/test/ipc-mock";
 import { mockLauncherIpc, renderWithConnections } from "@/test/launcher-ipc";
 
 import { useConnections } from "./connections-provider";
@@ -30,6 +31,20 @@ const ready = async (get: () => Context) => {
 };
 
 describe("connectionsProvider", () => {
+  it("reads connections again when setup in another window changed them", async () => {
+    const store = mockLauncherIpc();
+    const get = renderProbe();
+    await ready(get);
+    expect(get().state.connections).toStrictEqual([]);
+
+    store.connections = [analytics];
+    store.active = { connectionId: "analytics", database: null };
+    emitIpcMessage("launcherDataChanged");
+
+    await expect.poll(() => get().activeConnection?.id).toBe("analytics");
+    expect(get().state.load.status).toBe("ready");
+  });
+
   it("reports a failed test from the driver", async () => {
     mockLauncherIpc({
       connections: [analytics],

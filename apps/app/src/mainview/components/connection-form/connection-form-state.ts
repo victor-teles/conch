@@ -4,6 +4,7 @@ import type {
   DatabaseConnection,
   DatabaseType,
 } from "@/lib/connections";
+import type { TlsMode } from "@/lib/ipc";
 
 import { DEFAULT_PORTS } from "@/lib/connections";
 
@@ -17,11 +18,21 @@ export interface FormState {
   password: string;
   authSource: string;
   trustServerCertificate: boolean;
+  tlsMode: TlsMode;
+  tlsModeTouched: boolean;
+  caCertPath: string;
+  srv: boolean;
+  sshHost: string;
+  sshPort: string;
+  sshUser: string;
+  sshIdentityFile: string;
   emoji: string;
   color: ConnectionColor | "";
   environment: ConnectionEnvironment | "";
   piiRedaction: boolean | undefined;
   customPiiPatterns: string;
+  aiNotes: string;
+  valueHints: boolean | undefined;
 }
 
 export type TestStatus =
@@ -31,7 +42,9 @@ export type TestStatus =
   | { state: "error"; message: string };
 
 export const INITIAL_STATE: FormState = {
+  aiNotes: "",
   authSource: "",
+  caCertPath: "",
   color: "",
   customPiiPatterns: "",
   database: "",
@@ -42,13 +55,35 @@ export const INITIAL_STATE: FormState = {
   password: "",
   piiRedaction: undefined,
   port: String(DEFAULT_PORTS.postgresql),
+  srv: false,
+  sshHost: "",
+  sshIdentityFile: "",
+  sshPort: "",
+  sshUser: "",
+  tlsMode: "off",
+  tlsModeTouched: false,
   trustServerCertificate: true,
   type: "postgresql",
   username: "",
+  valueHints: undefined,
 };
 
+type SshFields = Pick<
+  FormState,
+  "sshHost" | "sshIdentityFile" | "sshPort" | "sshUser"
+>;
+
+const sshFields = (ssh: DatabaseConnection["ssh"]): SshFields => ({
+  sshHost: ssh?.host ?? "",
+  sshIdentityFile: ssh?.identityFile ?? "",
+  sshPort: ssh?.port ? String(ssh.port) : "",
+  sshUser: ssh?.user ?? "",
+});
+
 export const connectionToFormState = (conn: DatabaseConnection): FormState => ({
+  aiNotes: conn.aiNotes ?? "",
   authSource: conn.authSource ?? "",
+  caCertPath: conn.tls?.caCertPath ?? "",
   color: conn.color ?? "",
   customPiiPatterns: conn.customPiiPatterns?.join("\n") ?? "",
   database: conn.database,
@@ -59,9 +94,14 @@ export const connectionToFormState = (conn: DatabaseConnection): FormState => ({
   password: conn.password,
   piiRedaction: conn.piiRedaction,
   port: String(conn.port),
+  srv: conn.srv ?? false,
+  ...sshFields(conn.ssh),
+  tlsMode: conn.tls?.mode ?? "off",
+  tlsModeTouched: true,
   trustServerCertificate: conn.trustServerCertificate ?? true,
   type: conn.type,
   username: conn.username,
+  valueHints: conn.valueHints,
 });
 
 const FORM_FIELDS = Object.keys(INITIAL_STATE) as (keyof FormState)[];

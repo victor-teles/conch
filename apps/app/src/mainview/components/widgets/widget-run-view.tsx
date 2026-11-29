@@ -175,7 +175,8 @@ function WidgetRunPanel({
         hasSql: true,
         view,
       },
-      watchActions(widget, watchForWidget(watches, widget.id))
+      watchActions(widget, watchForWidget(watches, widget.id)),
+      acting.authoring
     ),
   ];
 

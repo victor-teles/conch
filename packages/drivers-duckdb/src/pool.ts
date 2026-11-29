@@ -424,6 +424,7 @@ interface RelationRow {
   table_name: string;
   table_type: string;
   estimated_size: string | number | null;
+  comment?: string | null;
 }
 
 interface ColumnRow {
@@ -433,6 +434,7 @@ interface ColumnRow {
   is_nullable: boolean;
   column_default: string | null;
   is_pk: boolean;
+  comment?: string | null;
 }
 
 interface IndexRow {
@@ -456,11 +458,13 @@ interface TableLike {
   indexes: IndexItem[];
   foreignKeys: ForeignKeyItem[];
   rowEstimate: number | null;
+  comment?: string;
 }
 
 interface ViewLike {
   name: string;
   columns: ColumnDetail[];
+  comment?: string;
 }
 
 async function fetchRelations(
@@ -470,11 +474,15 @@ async function fetchRelations(
   const reader = await conn.runAndReadAll(
     `SELECT t.table_name AS table_name,
             t.table_type AS table_type,
-            dt.estimated_size AS estimated_size
+            dt.estimated_size AS estimated_size,
+            COALESCE(dt.comment, dv.comment) AS comment
        FROM information_schema.tables t
        LEFT JOIN duckdb_tables() dt
          ON dt.schema_name = t.table_schema
         AND dt.table_name  = t.table_name
+       LEFT JOIN duckdb_views() dv
+         ON dv.schema_name = t.table_schema
+        AND dv.view_name   = t.table_name
        WHERE t.table_schema = $schema
        ORDER BY t.table_name`,
     { schema }
@@ -498,7 +506,8 @@ async function fetchAllColumns(
             c.data_type       AS data_type,
             c.is_nullable     AS is_nullable,
             c.column_default  AS column_default,
-            (pk.column_name IS NOT NULL) AS is_pk
+            (pk.column_name IS NOT NULL) AS is_pk,
+            c.comment         AS comment
        FROM duckdb_columns() c
        LEFT JOIN pk_columns pk
          ON pk.table_name  = c.table_name
@@ -567,6 +576,12 @@ export function parseRowEstimate(raw: string | number | null): number | null {
   return Number.isFinite(est) && est >= 0 ? est : null;
 }
 
+function commentOf(comment: string | null | undefined): {
+  comment?: string;
+} {
+  return comment ? { comment } : {};
+}
+
 function buildSchemaItem(
   relations: RelationRow[],
   columns: ColumnRow[],
@@ -578,7 +593,11 @@ function buildSchemaItem(
 
   for (const r of relations) {
     if (r.table_type === "VIEW") {
-      views.set(r.table_name, { columns: [], name: r.table_name });
+      views.set(r.table_name, {
+        columns: [],
+        name: r.table_name,
+        ...commentOf(r.comment),
+      });
     } else {
       tables.set(r.table_name, {
         columns: [],
@@ -586,6 +605,7 @@ function buildSchemaItem(
         indexes: [],
         name: r.table_name,
         rowEstimate: parseRowEstimate(r.estimated_size),
+        ...commentOf(r.comment),
       });
     }
   }
@@ -601,6 +621,7 @@ function buildSchemaItem(
       isNullable: Boolean(c.is_nullable),
       isPrimaryKey: Boolean(c.is_pk),
       name: c.column_name,
+      ...commentOf(c.comment),
     });
   }
 

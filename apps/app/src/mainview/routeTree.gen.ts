@@ -10,12 +10,18 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as WelcomeIdRouteImport } from './routes/welcome.$id'
 import { Route as BoardBoardIdRouteImport } from './routes/board.$boardId'
 import { Route as AppAppIdRouteImport } from './routes/app.$appId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WelcomeIdRoute = WelcomeIdRouteImport.update({
+  id: '/welcome/$id',
+  path: '/welcome/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BoardBoardIdRoute = BoardBoardIdRouteImport.update({
@@ -33,30 +39,34 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/app/$appId': typeof AppAppIdRoute
   '/board/$boardId': typeof BoardBoardIdRoute
+  '/welcome/$id': typeof WelcomeIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/app/$appId': typeof AppAppIdRoute
   '/board/$boardId': typeof BoardBoardIdRoute
+  '/welcome/$id': typeof WelcomeIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/app/$appId': typeof AppAppIdRoute
   '/board/$boardId': typeof BoardBoardIdRoute
+  '/welcome/$id': typeof WelcomeIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/app/$appId' | '/board/$boardId'
+  fullPaths: '/' | '/app/$appId' | '/board/$boardId' | '/welcome/$id'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/app/$appId' | '/board/$boardId'
-  id: '__root__' | '/' | '/app/$appId' | '/board/$boardId'
+  to: '/' | '/app/$appId' | '/board/$boardId' | '/welcome/$id'
+  id: '__root__' | '/' | '/app/$appId' | '/board/$boardId' | '/welcome/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AppAppIdRoute: typeof AppAppIdRoute
   BoardBoardIdRoute: typeof BoardBoardIdRoute
+  WelcomeIdRoute: typeof WelcomeIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -66,6 +76,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/welcome/$id': {
+      id: '/welcome/$id'
+      path: '/welcome/$id'
+      fullPath: '/welcome/$id'
+      preLoaderRoute: typeof WelcomeIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/board/$boardId': {
@@ -89,6 +106,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AppAppIdRoute: AppAppIdRoute,
   BoardBoardIdRoute: BoardBoardIdRoute,
+  WelcomeIdRoute: WelcomeIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

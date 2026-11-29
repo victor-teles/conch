@@ -29,6 +29,7 @@ import type {
 import { isConfirmSheetOpen } from "@/components/actions/confirm-sheet/sheet-presence";
 import { AgentActivityProvider } from "@/components/agents/agent-activity-provider";
 import { AskView } from "@/components/ask/ask-view";
+import { ExperimentalProvider } from "@/components/experimental/experimental-provider";
 import { HistoryView } from "@/components/history/history-view";
 import { LookupView } from "@/components/lookup/lookup-view";
 import { MiniAppsProvider } from "@/components/mini-app/mini-apps-provider";
@@ -72,19 +73,21 @@ const ACTIVITY = { kind: "activity" } as const;
 
 export function LauncherPanel() {
   return (
-    <ConnectionsProvider>
-      <WidgetsProvider>
-        <MiniAppsProvider>
-          <WatchesProvider>
-            <AgentActivityProvider>
-              <SourcesProvider>
-                <LauncherStackView />
-              </SourcesProvider>
-            </AgentActivityProvider>
-          </WatchesProvider>
-        </MiniAppsProvider>
-      </WidgetsProvider>
-    </ConnectionsProvider>
+    <ExperimentalProvider>
+      <ConnectionsProvider>
+        <WidgetsProvider>
+          <MiniAppsProvider>
+            <WatchesProvider>
+              <AgentActivityProvider>
+                <SourcesProvider>
+                  <LauncherStackView />
+                </SourcesProvider>
+              </AgentActivityProvider>
+            </WatchesProvider>
+          </MiniAppsProvider>
+        </WidgetsProvider>
+      </ConnectionsProvider>
+    </ExperimentalProvider>
   );
 }
 

@@ -23,6 +23,7 @@ Only the latest release gets security fixes while Conch is in beta.
 - **Values are never SQL.** Widget inputs travel as bind parameters.
 - **Writes go through one path.** A write is compiled in the bun process, tied to a single-use token that expires after two minutes, checked against a write guard, run in a transaction with a row limit, and recorded in a hash-chained log you can read in Activity.
 - **Storage.** `~/.config/conch` holds connections, the AI key and saved work, encrypted with AES-GCM. The key file is readable by your user only.
+- **SSH tunnels.** Conch starts `/usr/bin/ssh` with an argument list, never a shell, and checks every value it passes (host, user, port, identity file) so none can be read as an option. It runs ssh with `BatchMode=yes` and `StrictHostKeyChecking=yes`, so it never accepts an unknown host key, never prompts, and never writes to `~/.ssh`. It does not read your private keys; ssh and your agent do. The tunnel listens on `127.0.0.1` only and stops when Conch disconnects or quits. Changing a connection's tunnel turns off its write permission, as changing its host does.
 - **Agents.** The MCP server listens on a Unix socket in a private directory, never on a network port. Each client presents a token, every call is checked against what you exposed, results are capped and can be redacted, and errors have host names, users and passwords removed.
 
 ## Out of scope
@@ -34,4 +35,6 @@ Only the latest release gets security fixes while Conch is in beta.
 ## Known limits
 
 - SQL Server and ClickHouse are in beta: their guards are tested, but not yet against a live server of every version.
-- With a hosted AI provider, the question, your schema's table and column names and up to 20 result rows are sent to that provider. Use a local model if that is not acceptable for a database.
+- With a hosted AI provider, the question, your schema's table and column names, table and column comments, your notes for the connection, up to 3 matching saved SQL widgets from that connection and up to 20 result rows are sent to that provider. Use a local model if that is not acceptable for a database.
+- Value hints send real values: up to 20 distinct values of up to 12 category columns (such as `status` or `plan`), read-only from a sample of 5,000 rows of tables (never views), cached for an hour. They are off by default for connections marked Prod, and the connection's "Send the values of category columns" box turns them off for any connection.
+- Comments and values from the database are clipped and reduced to one line each, and the prompt marks them as data, not instructions. A hostile comment can still mislead the query, but the read-only guard limits what that query can do.

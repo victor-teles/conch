@@ -129,6 +129,50 @@ describe("clickhousePool.fetchSchema", () => {
     ]);
   });
 
+  it("reads table, view and column comments from system tables", async () => {
+    const { fakeClient, query } = buildClient({
+      columns: [
+        {
+          comment: "1 new, 2 paid",
+          default_expression: "",
+          is_in_primary_key: 0,
+          name: "status",
+          table: "events",
+          type: "UInt8",
+        },
+        {
+          comment: "",
+          default_expression: "",
+          is_in_primary_key: 1,
+          name: "id",
+          table: "events",
+          type: "UInt64",
+        },
+      ],
+      tables: [
+        {
+          comment: "one row per click",
+          engine: "MergeTree",
+          name: "events",
+          total_rows: "1",
+        },
+        { comment: "daily rollup", engine: "View", name: "daily" },
+      ],
+    });
+    const pool = buildPool(fakeClient);
+    const result = await pool.fetchSchema("default");
+    const schema = must(result.schemas[0], "schemas[0]");
+    const events = must(schema.tables[0], "tables[0]");
+
+    expect(query).toHaveBeenCalledTimes(3);
+    expect(events.comment).toBe("one row per click");
+    expect(events.columns.map((c) => c.comment)).toStrictEqual([
+      "1 new, 2 paid",
+      undefined,
+    ]);
+    expect(schema.views[0]?.comment).toBe("daily rollup");
+  });
+
   it("attaches data-skipping indices to their tables", async () => {
     const { fakeClient } = buildClient({
       indices: [

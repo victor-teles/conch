@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { panelUrl, windowKey } from "./panel-ref.ts";
+import { panelUrl, WELCOME_PANEL, windowKey } from "./panel-ref.ts";
 
 describe("panel refs", () => {
   it("keeps a board's bare id as its window key and prefixes apps", () => {
@@ -16,6 +16,15 @@ describe("panel refs", () => {
     expect(panelUrl(base, { id: "a1", kind: "app" })).toBe(
       "views://mainview/index.html#/app/a1"
     );
+  });
+
+  it("gives the welcome window its own route and key", () => {
+    const base = "views://mainview/index.html#/";
+    expect(panelUrl(base, WELCOME_PANEL)).toBe(
+      "views://mainview/index.html#/welcome/main"
+    );
+    expect(windowKey(WELCOME_PANEL)).toBe("welcome:main");
+    expect(windowKey({ id: "main", kind: "board" })).toBe("main");
   });
 });
 

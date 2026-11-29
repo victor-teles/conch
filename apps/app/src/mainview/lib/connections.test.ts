@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { DatabaseConnection, DatabaseType } from "@/lib/connections";
 
 import {
+  connectionIdentityKey,
   DEFAULT_PORTS,
   deleteConnection,
   getConnections,
@@ -44,6 +45,27 @@ const setupStore = (
   });
   return store;
 };
+
+describe("connectionIdentityKey", () => {
+  const base = makeConnection({ id: "c1" });
+
+  it("ignores changes that do not need a new session", () => {
+    expect(connectionIdentityKey({ ...base, name: "renamed" })).toBe(
+      connectionIdentityKey(base)
+    );
+  });
+
+  it("changes when TLS, SRV or the SSH tunnel change", () => {
+    const key = connectionIdentityKey(base);
+    expect(
+      connectionIdentityKey({ ...base, tls: { mode: "require" } })
+    ).not.toBe(key);
+    expect(connectionIdentityKey({ ...base, srv: true })).not.toBe(key);
+    expect(
+      connectionIdentityKey({ ...base, ssh: { host: "bastion" } })
+    ).not.toBe(key);
+  });
+});
 
 describe("isSqlDatabase predicate", () => {
   it.each<DatabaseType>([

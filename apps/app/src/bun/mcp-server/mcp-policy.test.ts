@@ -381,4 +381,15 @@ describe("text and scrubbing", () => {
     expect(scrubbed).not.toContain("hunter2-secret");
     expect(scrubSecrets(message, null)).toBe(message);
   });
+
+  it("hides the SSH host and user", () => {
+    const message =
+      "This SSH host is not in your known hosts. Run `ssh jump.example.net` as deploy-bot";
+    const scrubbed = scrubSecrets(
+      message,
+      connection({ ssh: { host: "jump.example.net", user: "deploy-bot" } })
+    );
+    expect(scrubbed).not.toContain("jump.example.net");
+    expect(scrubbed).not.toContain("deploy-bot");
+  });
 });

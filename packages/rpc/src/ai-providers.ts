@@ -45,10 +45,10 @@ export const AI_PROVIDER_INFO: Record<AiProvider, AiProviderInfo> = {
   local: {
     baseUrl: "required",
     defaultBaseUrl: "http://localhost:11434/v1",
-    defaultModel: "llama3",
+    defaultModel: "qwen2.5-coder",
     label: "Local (OpenAI-compatible)",
     needsKey: false,
-    suggestedModels: ["llama3", "qwen2.5-coder"],
+    suggestedModels: ["qwen2.5-coder", "llama3"],
   },
   openai: {
     baseUrl: "none",

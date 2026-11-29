@@ -1,4 +1,4 @@
-export { RedisDriver } from "./driver.ts";
+export { buildRedisOptions, RedisDriver } from "./driver.ts";
 export {
   deleteRedisKey,
   isRedisPool,

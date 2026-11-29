@@ -1,3 +1,4 @@
+import type { SshTunnelOptions } from "@conch/core";
 import type {
   McpServerConfig,
   WritePermission,
@@ -36,6 +37,14 @@ export interface WritePermissionsDeps {
   now(): Date;
 }
 
+const tunnelIdentity = (ssh: SshTunnelOptions) => ({
+  host: ssh.host,
+  port: ssh.port ?? null,
+  user: ssh.user ?? null,
+});
+
+// Only a tunnelled connection gains the ssh key, so grants made before
+// tunnels existed keep their hash.
 export const connectionIdentity = (connection: {
   type: string;
   host: string;
@@ -43,6 +52,7 @@ export const connectionIdentity = (connection: {
   database: string;
   username: string;
   authSource?: string | null;
+  ssh?: SshTunnelOptions | null;
 }) => ({
   authSource: connection.authSource ?? null,
   database: connection.database,
@@ -50,6 +60,7 @@ export const connectionIdentity = (connection: {
   port: connection.port,
   type: connection.type,
   username: connection.username,
+  ...(connection.ssh ? { ssh: tunnelIdentity(connection.ssh) } : {}),
 });
 
 export const endpointIdentity = (endpoint: { baseUrl: string }) => {

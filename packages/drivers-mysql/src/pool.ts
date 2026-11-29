@@ -28,6 +28,7 @@ import {
   validateSchemaName,
   WRITE_STATEMENT_TIMEOUT_MS,
 } from "@conch/core";
+import { tlsFailure } from "@conch/core/tls";
 
 const TYPE_NAMES: Record<number, string> = {
   0: "DECIMAL",
@@ -402,6 +403,10 @@ export function mapMysqlError(err: unknown): DbError {
   if (err instanceof DbError) {
     return err;
   }
+  const tls = tlsFailure(err);
+  if (tls) {
+    return tls;
+  }
   if (err instanceof AggregateError && err.errors.length > 0) {
     const [inner, ...rest] = err.errors;
     const mapped = mapMysqlError(inner);
@@ -442,6 +447,7 @@ interface RelationRow {
   table_name: string;
   table_type: string;
   table_rows: string | number | null;
+  table_comment?: string | null;
 }
 
 interface ColumnRow {
@@ -451,6 +457,7 @@ interface ColumnRow {
   is_nullable: string;
   column_default: string | null;
   column_key: string;
+  column_comment?: string | null;
 }
 
 interface IndexRow {
@@ -476,6 +483,7 @@ interface TableLike {
   indexes: IndexItem[];
   foreignKeys: ForeignKeyItem[];
   rowEstimate: number | null;
+  comment?: string;
 }
 
 interface ViewLike {
@@ -488,7 +496,10 @@ async function fetchRelations(
   schema: string
 ): Promise<RelationRow[]> {
   const [rows] = await pool.query<RowDataPacket[]>(
-    `SELECT table_name, table_type, table_rows
+    `SELECT table_name AS table_name,
+            table_type AS table_type,
+            table_rows AS table_rows,
+            table_comment AS table_comment
      FROM information_schema.tables
      WHERE table_schema = ?
      ORDER BY table_name`,
@@ -502,8 +513,13 @@ async function fetchAllColumns(
   schema: string
 ): Promise<ColumnRow[]> {
   const [rows] = await pool.query<RowDataPacket[]>(
-    `SELECT table_name, column_name, data_type, is_nullable,
-            column_default, column_key
+    `SELECT table_name AS table_name,
+            column_name AS column_name,
+            data_type AS data_type,
+            is_nullable AS is_nullable,
+            column_default AS column_default,
+            column_key AS column_key,
+            column_comment AS column_comment
      FROM information_schema.columns
      WHERE table_schema = ?
      ORDER BY table_name, ordinal_position`,
@@ -517,7 +533,11 @@ async function fetchAllIndexes(
   schema: string
 ): Promise<IndexRow[]> {
   const [rows] = await pool.query<RowDataPacket[]>(
-    `SELECT table_name, index_name, non_unique, column_name, seq_in_index
+    `SELECT table_name AS table_name,
+            index_name AS index_name,
+            non_unique AS non_unique,
+            column_name AS column_name,
+            seq_in_index AS seq_in_index
      FROM information_schema.statistics
      WHERE table_schema = ? AND index_name <> 'PRIMARY'
      ORDER BY table_name, index_name, seq_in_index`,
@@ -531,8 +551,12 @@ async function fetchAllForeignKeys(
   schema: string
 ): Promise<ForeignKeyRow[]> {
   const [rows] = await pool.query<RowDataPacket[]>(
-    `SELECT table_name, constraint_name, column_name,
-            referenced_table_name, referenced_column_name, ordinal_position
+    `SELECT table_name AS table_name,
+            constraint_name AS constraint_name,
+            column_name AS column_name,
+            referenced_table_name AS referenced_table_name,
+            referenced_column_name AS referenced_column_name,
+            ordinal_position AS ordinal_position
      FROM information_schema.key_column_usage
      WHERE table_schema = ? AND referenced_table_name IS NOT NULL
      ORDER BY table_name, constraint_name, ordinal_position`,
@@ -547,6 +571,12 @@ function parseRowEstimate(raw: string | number | null): number | null {
   }
   const est = typeof raw === "number" ? raw : Number.parseInt(String(raw), 10);
   return Number.isFinite(est) && est >= 0 ? est : null;
+}
+
+function commentOf(comment: string | null | undefined): {
+  comment?: string;
+} {
+  return comment ? { comment } : {};
 }
 
 function buildSchemaItem(
@@ -568,6 +598,7 @@ function buildSchemaItem(
         indexes: [],
         name: r.table_name,
         rowEstimate: parseRowEstimate(r.table_rows),
+        ...commentOf(r.table_comment),
       });
     }
   }
@@ -583,6 +614,7 @@ function buildSchemaItem(
       isNullable: c.is_nullable === "YES",
       isPrimaryKey: c.column_key === "PRI",
       name: c.column_name,
+      ...commentOf(c.column_comment),
     });
   }
 

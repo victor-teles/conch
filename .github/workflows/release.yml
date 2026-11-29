@@ -81,12 +81,21 @@ jobs:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       GH_REPO: ${{ github.repository }}
     steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.4"
+
+      # Notes come from CHANGELOG.md: merged PR titles describe history, not the release.
       - name: Create the release for this tag
         run: |
           if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
             exit 0
           fi
-          FLAGS=(--generate-notes --title "Conch ${{ needs.resolve-channel.outputs.version }}")
+          NOTES="$RUNNER_TEMP/release-notes.md"
+          bun apps/app/scripts/release-notes.ts "${{ needs.resolve-channel.outputs.version }}" CHANGELOG.md > "$NOTES"
+          FLAGS=(--notes-file "$NOTES" --title "Conch ${{ needs.resolve-channel.outputs.version }}")
           if [ "${{ needs.resolve-channel.outputs.prerelease }}" = "true" ]; then
             FLAGS+=(--prerelease)
           fi

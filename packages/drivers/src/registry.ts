@@ -1,4 +1,4 @@
-import type { ConnectionParams, Driver } from "@conch/core";
+import type { Driver } from "@conch/core";
 
 import { DbError } from "@conch/core";
 import { ClickhouseDriver } from "@conch/drivers-clickhouse";
@@ -30,8 +30,4 @@ export function getDriver(dbType: string): Driver {
     );
   }
   return factory();
-}
-
-export function testConnection(params: ConnectionParams) {
-  return getDriver(params.type).testConnection(params);
 }

@@ -17,6 +17,14 @@ export const readLauncherHotkey = async (): Promise<string> => {
   }
 };
 
+export const writeLauncherHotkey = async (
+  accelerator: string
+): Promise<void> => {
+  const next = z.string().trim().min(1).max(64).parse(accelerator);
+  const config = await getConfig();
+  await saveConfig({ ...config, launcherHotkey: next });
+};
+
 const activeConnectionSchema = z
   .object({
     connectionId: z.string().min(1).max(200),
@@ -49,6 +57,54 @@ export const writeClipboardLookups = async (
   const next = z.boolean().parse(enabled);
   const config = await getConfig();
   await saveConfig({ ...config, clipboardLookups: next });
+  return next;
+};
+
+export interface ExperimentalTraces {
+  miniApps: () => Promise<readonly unknown[]>;
+  actions: () => Promise<readonly unknown[]>;
+  mcpServers: () => Promise<readonly unknown[]>;
+  httpEndpoints: () => Promise<readonly unknown[]>;
+  widgets: () => Promise<readonly { source: { kind: string } }[]>;
+}
+
+export const hasExperimentalData = async (
+  traces: ExperimentalTraces
+): Promise<boolean> => {
+  const [apps, actions, servers, endpoints, widgets] = await Promise.all([
+    traces.miniApps(),
+    traces.actions(),
+    traces.mcpServers(),
+    traces.httpEndpoints(),
+    traces.widgets(),
+  ]);
+  return (
+    apps.length > 0 ||
+    actions.length > 0 ||
+    servers.length > 0 ||
+    endpoints.length > 0 ||
+    widgets.some((widget) => widget.source.kind !== "sql")
+  );
+};
+
+// Decided once: anyone who already made an app, action or source keeps
+// seeing those features after updating, with no step of their own.
+export const readExperimental = async (
+  priorUse: () => Promise<boolean>
+): Promise<boolean> => {
+  const config = await getConfig();
+  if (typeof config.experimental === "boolean") {
+    return config.experimental;
+  }
+  const enabled = await priorUse();
+  await saveConfig({ ...(await getConfig()), experimental: enabled });
+  return enabled;
+};
+
+export const writeExperimental = async (enabled: boolean): Promise<boolean> => {
+  const next = z.boolean().parse(enabled);
+  const config = await getConfig();
+  await saveConfig({ ...config, experimental: next });
   return next;
 };
 

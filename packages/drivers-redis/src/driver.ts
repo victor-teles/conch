@@ -4,18 +4,24 @@ import type {
   Pool,
   TestConnectionResult,
 } from "@conch/core";
+import type { ResolvedTls } from "@conch/core/tls";
+import type { RedisOptions } from "ioredis";
 
+import { nodeTlsOptions, resolveTls, tlsFailure } from "@conch/core/tls";
 import Redis from "ioredis";
 
 import { mapRedisError, parseDbIndex, RedisPool } from "./pool";
 
 export { parseDbIndex } from "./pool.ts";
 
-function createClient(params: ConnectionParams, connectionName: string): Redis {
-  const db = parseDbIndex(params.database);
-  return new Redis({
+export function buildRedisOptions(
+  params: ConnectionParams,
+  connectionName: string,
+  tls: ResolvedTls
+): RedisOptions {
+  const options: RedisOptions = {
     connectionName,
-    db,
+    db: parseDbIndex(params.database),
     enableOfflineQueue: false,
     host: params.host,
     lazyConnect: true,
@@ -23,7 +29,12 @@ function createClient(params: ConnectionParams, connectionName: string): Redis {
     password: params.password || undefined,
     port: params.port,
     username: params.username || undefined,
-  });
+  };
+  const tlsOptions = nodeTlsOptions(tls, params.tlsServerName);
+  if (tlsOptions) {
+    options.tls = tlsOptions;
+  }
+  return options;
 }
 
 async function safeQuit(client: Redis): Promise<void> {
@@ -38,11 +49,32 @@ async function safeQuit(client: Redis): Promise<void> {
   }
 }
 
-function openClient(params: ConnectionParams, connectionName: string): Redis {
+async function openClient(
+  params: ConnectionParams,
+  connectionName: string
+): Promise<Redis> {
+  const tls = await resolveTls(params.tls);
   try {
-    return createClient(params, connectionName);
+    return new Redis(buildRedisOptions(params, connectionName, tls));
   } catch (error) {
     throw mapRedisError(error);
+  }
+}
+
+// ioredis rejects a failed handshake as "Connection is closed."; only the error event has the cause.
+async function connectAndPing(client: Redis): Promise<void> {
+  let lastError: unknown = null;
+  const remember = (error: unknown) => {
+    lastError = error;
+  };
+  client.on("error", remember);
+  try {
+    await client.connect();
+    await client.ping();
+  } catch (error) {
+    throw mapRedisError(tlsFailure(lastError) ?? error);
+  } finally {
+    client.off("error", remember);
   }
 }
 
@@ -53,10 +85,9 @@ export class RedisDriver implements Driver {
     params: ConnectionParams
   ): Promise<TestConnectionResult> {
     const start = performance.now();
-    const client = openClient(params, this.dbType);
+    const client = await openClient(params, this.dbType);
     try {
-      await client.connect();
-      await client.ping();
+      await connectAndPing(client);
       return {
         latencyMs: Math.round(performance.now() - start),
         message: `${this.dbType} connection successful`,
@@ -70,10 +101,9 @@ export class RedisDriver implements Driver {
   }
 
   async connect(_id: string, params: ConnectionParams): Promise<Pool> {
-    const client = openClient(params, this.dbType);
+    const client = await openClient(params, this.dbType);
     try {
-      await client.connect();
-      await client.ping();
+      await connectAndPing(client);
     } catch (error) {
       await safeQuit(client);
       throw mapRedisError(error);

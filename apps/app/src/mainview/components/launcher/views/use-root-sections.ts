@@ -3,6 +3,7 @@ import { useMemo } from "react";
 import type { DatabaseConnection } from "@/lib/connections";
 import type { Board, LookupValue } from "@/lib/ipc";
 
+import { useExperimental } from "@/components/experimental/experimental-provider";
 import { useConnections } from "@/components/launcher/connections/connections-provider";
 import { parseLauncherInput } from "@/components/launcher/input-mode";
 import {
@@ -42,6 +43,7 @@ type CommandNavigation = Pick<
   | "openThemes"
 > & {
   addSample: (() => void) | null;
+  openWelcome: () => void;
   sendFeedback: () => void;
   exportAll: () => void;
   startMode: (prefix: string) => void;
@@ -58,8 +60,8 @@ interface UseRootSectionsOptions {
 const APP_WORDS = new Set(["app", "apps"]);
 
 // With no apps yet, typing "app" explains how to make one.
-const appsNote = (query: string, count: number) =>
-  count === 0 && APP_WORDS.has(query.trim().toLowerCase())
+const appsNote = (query: string, count: number, offered: boolean) =>
+  offered && count === 0 && APP_WORDS.has(query.trim().toLowerCase())
     ? {
         text: "Describe a tool and press ↵ on Build an app",
         tone: "tip" as const,
@@ -77,6 +79,8 @@ export const useRootSections = ({
   const aiReady = useAiReadiness();
   const { widgets, recents } = useWidgets();
   const { apps } = useMiniApps();
+  const experimental = useExperimental();
+  const showActivity = experimental.enabled || experimental.hasActivity;
   const {
     openSettings,
     openHistory,
@@ -89,6 +93,7 @@ export const useRootSections = ({
     openImport,
     openThemes,
     addSample,
+    openWelcome,
     sendFeedback,
     exportAll,
     startMode,
@@ -103,14 +108,15 @@ export const useRootSections = ({
         addSample,
         dismiss,
         exportAll,
-        newApp: () => buildApp("", activeId),
+        newApp: experimental.enabled ? () => buildApp("", activeId) : null,
         newBoard,
-        newSourceWidget,
-        openActivity,
+        newSourceWidget: experimental.enabled ? newSourceWidget : null,
+        openActivity: showActivity ? openActivity : null,
         openHistory,
         openImport,
         openSettings,
         openThemes,
+        openWelcome,
         sendFeedback,
         startMode,
       }),
@@ -120,6 +126,7 @@ export const useRootSections = ({
       buildApp,
       dismiss,
       editConnection,
+      experimental.enabled,
       exportAll,
       newBoard,
       newSourceWidget,
@@ -128,7 +135,9 @@ export const useRootSections = ({
       openImport,
       openSettings,
       openThemes,
+      openWelcome,
       sendFeedback,
+      showActivity,
       startMode,
     ]
   );
@@ -161,7 +170,7 @@ export const useRootSections = ({
   const view: ModeView =
     input.mode === "search"
       ? {
-          note: appsNote(query, apps.length),
+          note: appsNote(query, apps.length, experimental.enabled),
           sections: buildRootSections({
             aiSetup: aiReady === false ? aiSetupCommand(openSettings) : null,
             alerts,
@@ -175,6 +184,7 @@ export const useRootSections = ({
             lookup: input.lookup,
             lookupWith: sqlConnection,
             offer,
+            offerBuildApp: experimental.enabled,
             query,
             recents,
             widgets,

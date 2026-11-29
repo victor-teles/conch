@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  centeredFrame,
   clampLauncherHeight,
   heightRoom,
   LAUNCHER_MAX_HEIGHT,
@@ -53,6 +54,14 @@ describe("launcherFrame", () => {
     const frame = launcherFrame(secondary, 300);
     expect(frame.x).toBe(1440 + 560);
     expect(frame.y).toBe(238);
+  });
+});
+
+describe("centeredFrame", () => {
+  it("centers a fixed size on the display it belongs to", () => {
+    expect(centeredFrame(secondary, { height: 560, width: 640 })).toStrictEqual(
+      { height: 560, width: 640, x: 1440 + 640, y: 260 }
+    );
   });
 });
 

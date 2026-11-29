@@ -1,6 +1,8 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 
+import type { SshTunnelOptions, TlsOptions } from "./types.ts";
+
 import { archiveAudit } from "./audit-log.ts";
 import { decryptLine, encryptLine, resetCryptoCache } from "./crypto.ts";
 import {
@@ -81,6 +83,9 @@ export interface DatabaseConnection {
   password: string;
   authSource?: string | null;
   trustServerCertificate?: boolean | null;
+  tls?: TlsOptions | null;
+  srv?: boolean | null;
+  ssh?: SshTunnelOptions | null;
   createdAt: string;
   pinned: boolean;
   lastConnectedAt: string | null;
@@ -89,6 +94,8 @@ export interface DatabaseConnection {
   environment?: string;
   piiRedaction?: boolean;
   customPiiPatterns?: string[];
+  aiNotes?: string;
+  valueHints?: boolean;
   runConfig?: PersistedRunConfig;
 }
 

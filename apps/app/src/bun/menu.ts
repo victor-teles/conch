@@ -31,4 +31,11 @@ export const APPLICATION_MENU: ApplicationMenuItemConfig[] = [
       { role: "selectAll" },
     ],
   },
+  {
+    label: "Window",
+    submenu: [
+      { accelerator: "CmdOrCtrl+M", role: "minimize" },
+      { accelerator: "CmdOrCtrl+W", role: "close" },
+    ],
+  },
 ];

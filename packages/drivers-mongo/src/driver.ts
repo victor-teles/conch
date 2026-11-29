@@ -4,8 +4,10 @@ import type {
   Pool,
   TestConnectionResult,
 } from "@conch/core";
+import type { ResolvedTls } from "@conch/core/tls";
 import type { MongoClientOptions } from "mongodb";
 
+import { resolveTls } from "@conch/core/tls";
 import { MongoClient } from "mongodb";
 
 import { mapMongoError, MongoPool } from "./pool.ts";
@@ -18,12 +20,35 @@ export function buildMongoUri(params: ConnectionParams): string {
         params.password ? `:${encodeURIComponent(params.password)}` : ""
       }@`
     : "";
+  if (params.srv) {
+    return `mongodb+srv://${auth}${params.host}/`;
+  }
   return `mongodb://${auth}${params.host}:${params.port}/`;
 }
 
+const applyTls = (
+  options: MongoClientOptions,
+  params: ConnectionParams,
+  tls: ResolvedTls
+): void => {
+  if (tls.mode === "verify") {
+    options.tls = true;
+    if (tls.ca !== null) {
+      options.ca = tls.ca;
+    }
+  } else if (tls.mode === "require" || params.trustServerCertificate) {
+    options.tls = true;
+    options.tlsAllowInvalidCertificates = true;
+  }
+  if (options.tls && params.tlsServerName) {
+    options.servername = params.tlsServerName;
+  }
+};
+
 export function buildMongoClientOptions(
   params: ConnectionParams,
-  appName: string
+  appName: string,
+  tls: ResolvedTls
 ): MongoClientOptions {
   const options: MongoClientOptions = {
     appName,
@@ -32,18 +57,22 @@ export function buildMongoClientOptions(
   if (params.authSource) {
     options.authSource = params.authSource;
   }
-  if (params.trustServerCertificate) {
-    options.tls = true;
-    options.tlsAllowInvalidCertificates = true;
+  if (params.ssh) {
+    options.directConnection = true;
   }
+  applyTls(options, params, tls);
   return options;
 }
 
-function openClient(params: ConnectionParams, appName: string): MongoClient {
+async function openClient(
+  params: ConnectionParams,
+  appName: string
+): Promise<MongoClient> {
+  const tls = await resolveTls(params.tls);
   try {
     return new MongoClient(
       buildMongoUri(params),
-      buildMongoClientOptions(params, appName)
+      buildMongoClientOptions(params, appName, tls)
     );
   } catch (error) {
     throw mapMongoError(error);
@@ -65,7 +94,7 @@ export class MongoDriver implements Driver {
     params: ConnectionParams
   ): Promise<TestConnectionResult> {
     const start = performance.now();
-    const client = openClient(params, this.dbType);
+    const client = await openClient(params, this.dbType);
     try {
       await client.connect();
       await client.db(params.database || "admin").command({ ping: 1 });
@@ -82,7 +111,7 @@ export class MongoDriver implements Driver {
   }
 
   async connect(_id: string, params: ConnectionParams): Promise<Pool> {
-    const client = openClient(params, this.dbType);
+    const client = await openClient(params, this.dbType);
     try {
       await client.connect();
       await client.db(params.database || "admin").command({ ping: 1 });

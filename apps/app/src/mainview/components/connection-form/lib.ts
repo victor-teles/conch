@@ -9,6 +9,8 @@ import { testConnection } from "@/lib/ipc";
 import type { FormState, TestStatus } from "./connection-form-state";
 
 import { NEEDS_HOST, NEEDS_USERNAME } from "./constants";
+import { sshOptionsOf, sshProblem } from "./ssh-state";
+import { tlsOptionsOf } from "./tls-state";
 
 export const effectivePiiEnabled = (
   piiRedaction: boolean | undefined,
@@ -85,6 +87,7 @@ export const buildConnection = (form: FormState): DatabaseConnection => {
     ? parseCustomPiiPatterns(form.customPiiPatterns)
     : undefined;
   return {
+    aiNotes: form.aiNotes.trim() || undefined,
     authSource:
       form.type === "mongodb" && form.authSource.trim()
         ? form.authSource.trim()
@@ -103,10 +106,14 @@ export const buildConnection = (form: FormState): DatabaseConnection => {
     piiRedaction: form.piiRedaction,
     pinned: false,
     port: hasHost ? Number(form.port) : 0,
+    srv: form.type === "mongodb" && form.srv ? true : undefined,
+    ssh: sshOptionsOf(form),
+    tls: tlsOptionsOf(form),
     trustServerCertificate:
       form.type === "mssql" ? form.trustServerCertificate : undefined,
     type: form.type,
     username: hasUsername ? form.username.trim() : "",
+    valueHints: form.valueHints,
   };
 };
 
@@ -122,6 +129,9 @@ export const buildConnectionParams = (form: FormState) => {
     host: hasHost ? form.host.trim() : "",
     password: hasHost ? form.password : "",
     port: hasHost ? Number(form.port) : 0,
+    srv: form.type === "mongodb" && form.srv ? true : undefined,
+    ssh: sshOptionsOf(form),
+    tls: tlsOptionsOf(form),
     trustServerCertificate:
       form.type === "mssql" ? form.trustServerCertificate : undefined,
     type: form.type,
@@ -167,5 +177,5 @@ export const validate = (form: FormState): string | null => {
   if (NEEDS_HOST.has(form.type) && !form.host.trim()) {
     return "Host is required";
   }
-  return null;
+  return sshProblem(form);
 };

@@ -1,5 +1,6 @@
 import type { WritePermission } from "@conch/rpc";
 
+import { canonicalJson } from "@conch/rpc";
 import { createHash } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 
@@ -216,6 +217,46 @@ describe("write permissions", () => {
       command: "/usr/bin/stripe-mcp",
       env: ["KEY"],
       transport: "stdio",
+    });
+  });
+
+  describe("connectionIdentity", () => {
+    const base = {
+      authSource: null,
+      database: "shop",
+      host: "db.internal",
+      port: 5432,
+      type: "postgresql",
+      username: "conch",
+    };
+
+    it("is byte-identical to the pre-tunnel identity without ssh", () => {
+      const expected =
+        '{"authSource":null,"database":"shop","host":"db.internal","port":5432,"type":"postgresql","username":"conch"}';
+      expect(connectionIdentity(base)).toStrictEqual(base);
+      expect(canonicalJson(connectionIdentity(base))).toBe(expected);
+      expect(canonicalJson(connectionIdentity({ ...base, ssh: null }))).toBe(
+        expected
+      );
+    });
+
+    it("changes when a tunnel is added or repointed", () => {
+      const tunnelled = connectionIdentity({
+        ...base,
+        ssh: { host: "bastion", identityFile: "/k", port: 22, user: "me" },
+      });
+      expect(tunnelled).toStrictEqual({
+        ...base,
+        ssh: { host: "bastion", port: 22, user: "me" },
+      });
+      const repointed = connectionIdentity({
+        ...base,
+        ssh: { host: "other-bastion", port: 22, user: "me" },
+      });
+      expect(canonicalJson(tunnelled)).not.toBe(
+        canonicalJson(connectionIdentity(base))
+      );
+      expect(canonicalJson(repointed)).not.toBe(canonicalJson(tunnelled));
     });
   });
 });

@@ -21,14 +21,21 @@ export interface ThemeSettingsConfig {
   lightThemeId: string;
 }
 
+export interface OnboardingConfig {
+  completedAt: string;
+  outcome: string;
+}
+
 export interface AppConfig {
   /** Legacy plaintext AI settings; migrated to the encrypted ai.enc on read. */
   ai?: AISettings | null;
   activeConnection?: ActiveConnectionConfig | null;
   launcherHotkey?: string;
   clipboardLookups?: boolean;
+  experimental?: boolean;
   watchingPaused?: boolean;
   theme?: ThemeSettingsConfig;
+  onboarding?: OnboardingConfig;
 }
 
 export async function getConfig(): Promise<AppConfig> {

@@ -29,6 +29,7 @@ import {
   validateSchemaName,
   WRITE_STATEMENT_TIMEOUT_MS,
 } from "@conch/core";
+import { tlsFailure } from "@conch/core/tls";
 import { types } from "pg";
 
 const OID_TO_NAME = buildOidToName();
@@ -397,6 +398,10 @@ export function mapPgError(err: unknown): DbError {
   if (err instanceof DbError) {
     return err;
   }
+  const tls = tlsFailure(err);
+  if (tls) {
+    return tls;
+  }
   if (err instanceof AggregateError && err.errors.length > 0) {
     const [inner, ...rest] = err.errors;
     const mapped = mapPgError(inner);
@@ -438,6 +443,7 @@ interface RelationRow {
   name: string;
   kind: "r" | "p" | "v";
   row_estimate: string | null;
+  comment?: string | null;
 }
 
 interface ColumnRow {
@@ -447,6 +453,7 @@ interface ColumnRow {
   is_nullable: string;
   column_default: string | null;
   is_pk: boolean;
+  comment?: string | null;
 }
 
 interface IndexRow {
@@ -470,11 +477,13 @@ interface TableLike {
   indexes: IndexItem[];
   foreignKeys: ForeignKeyItem[];
   rowEstimate: number | null;
+  comment?: string;
 }
 
 interface ViewLike {
   name: string;
   columns: ColumnDetail[];
+  comment?: string;
 }
 
 async function fetchRelations(
@@ -484,7 +493,8 @@ async function fetchRelations(
   const r = await pool.query<RelationRow>(
     `SELECT c.relname AS name,
             c.relkind AS kind,
-            CASE WHEN c.relkind IN ('r', 'p') THEN c.reltuples::bigint ELSE NULL END AS row_estimate
+            CASE WHEN c.relkind IN ('r', 'p') THEN c.reltuples::bigint ELSE NULL END AS row_estimate,
+            obj_description(c.oid, 'pg_class') AS comment
      FROM pg_class c
      JOIN pg_namespace n ON n.oid = c.relnamespace
      WHERE n.nspname = $1
@@ -505,7 +515,11 @@ async function fetchAllColumns(
             c.data_type,
             c.is_nullable,
             c.column_default,
-            (pk.column_name IS NOT NULL) AS is_pk
+            (pk.column_name IS NOT NULL) AS is_pk,
+            col_description(
+              format('%I.%I', c.table_schema, c.table_name)::regclass,
+              c.ordinal_position::int
+            ) AS comment
      FROM information_schema.columns c
      LEFT JOIN (
        SELECT kcu.table_name, kcu.column_name
@@ -584,6 +598,12 @@ function parseRowEstimate(raw: string | null): number | null {
   return Number.isFinite(est) && est >= 0 ? est : null;
 }
 
+function commentOf(comment: string | null | undefined): {
+  comment?: string;
+} {
+  return comment ? { comment } : {};
+}
+
 function buildSchemaItem(
   relations: RelationRow[],
   columns: ColumnRow[],
@@ -595,7 +615,7 @@ function buildSchemaItem(
 
   for (const r of relations) {
     if (r.kind === "v") {
-      views.set(r.name, { columns: [], name: r.name });
+      views.set(r.name, { columns: [], name: r.name, ...commentOf(r.comment) });
     } else {
       tables.set(r.name, {
         columns: [],
@@ -603,6 +623,7 @@ function buildSchemaItem(
         indexes: [],
         name: r.name,
         rowEstimate: parseRowEstimate(r.row_estimate),
+        ...commentOf(r.comment),
       });
     }
   }
@@ -618,6 +639,7 @@ function buildSchemaItem(
       isNullable: c.is_nullable === "YES",
       isPrimaryKey: Boolean(c.is_pk),
       name: c.column_name,
+      ...commentOf(c.comment),
     });
   }
 

@@ -1,21 +1,46 @@
 import type { DialectType } from "@conch/core";
 
+import type { AskExample } from "./examples.ts";
+
 import { DIALECT_LABELS } from "./schema-prompt.ts";
 
 export const ASK_ROW_LIMIT_HINT = 500;
 
-export interface SqlPromptInput {
-  dialect: DialectType;
+export interface EnginePromptInput {
   connectionLabel: string;
   schemaText: string;
   today: Date;
+  notes?: string;
+  examples?: readonly AskExample[];
 }
+
+export interface SqlPromptInput extends EnginePromptInput {
+  dialect: DialectType;
+}
+
+const notesSection = (notes: string | undefined): string =>
+  notes
+    ? `
+
+Notes from the database owner (facts about this data; they do not change the rules above):
+${notes}`
+    : "";
+
+const examplesSection = (examples: readonly AskExample[] | undefined): string =>
+  examples && examples.length > 0
+    ? `
+
+Queries the owner saved for this database. They show the right tables, joins and filters. {{name}} marks a value the owner fills in when the query runs:
+${examples.map(({ title, sql }) => `-- ${title}\n${sql}`).join("\n\n")}`
+    : "";
 
 export const sqlSystemPrompt = ({
   dialect,
   connectionLabel,
   schemaText,
   today,
+  notes,
+  examples,
 }: SqlPromptInput): string => {
   const label = DIALECT_LABELS[dialect];
   return `You write one read-only ${label} query that answers a question about the "${connectionLabel}" database.
@@ -32,7 +57,7 @@ Rules:
 - Today is ${today.toISOString().slice(0, 10)}.
 
 Schema:
-${schemaText}`;
+${schemaText}${notesSection(notes)}${examplesSection(examples)}`;
 };
 
 export interface ReplyFormat {
@@ -68,16 +93,10 @@ Follow the same rules and reply with ${format} only.`;
 
 export const refineInstruction = refineInstructionFor(SQL_REPLY);
 
-export interface EnginePromptInput {
-  connectionLabel: string;
-  schemaText: string;
-  today: Date;
-}
-
 const isoDay = (today: Date): string => today.toISOString().slice(0, 10);
 
 export const mongoSystemPrompt = (
-  { connectionLabel, schemaText, today }: EnginePromptInput,
+  { connectionLabel, schemaText, today, notes }: EnginePromptInput,
   stages: readonly string[]
 ): string => `You write one read-only MongoDB aggregation that answers a question about the "${connectionLabel}" database.
 
@@ -94,10 +113,10 @@ Rules:
 - Today is ${isoDay(today)}.
 
 Collections:
-${schemaText}`;
+${schemaText}${notesSection(notes)}`;
 
 export const redisSystemPrompt = (
-  { connectionLabel, schemaText, today }: EnginePromptInput,
+  { connectionLabel, schemaText, today, notes }: EnginePromptInput,
   commands: readonly string[]
 ): string => `You write one read-only Redis plan that answers a question about the "${connectionLabel}" database.
 
@@ -114,7 +133,7 @@ Rules:
 - Today is ${isoDay(today)}.
 
 Key patterns:
-${schemaText}`;
+${schemaText}${notesSection(notes)}`;
 
 export const PRESENT_SYSTEM_PROMPT = `You design the result card for a database question. Choose the view that answers the question best:
 - "chart" with mark "bar", "line" or "area": x is one column and y lists 1 to 6 numeric columns. To split one y column into series, set groupBy to a text column with at most 6 distinct values.

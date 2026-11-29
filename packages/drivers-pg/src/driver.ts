@@ -4,16 +4,30 @@ import type {
   Pool,
   TestConnectionResult,
 } from "@conch/core";
+import type { ResolvedTls } from "@conch/core/tls";
+import type { PoolConfig } from "pg";
 
+import { nodeTlsOptions, resolveTls } from "@conch/core/tls";
 import { Pool as PgPool } from "pg";
 
 import { mapPgError, PostgresPool } from "./pool.ts";
 
-function buildPgUrl(p: ConnectionParams): string {
-  const u = encodeURIComponent(p.username);
-  const pw = encodeURIComponent(p.password);
-  const db = encodeURIComponent(p.database);
-  return `postgres://${u}:${pw}@${p.host}:${p.port}/${db}`;
+export function buildPgConfig(
+  params: ConnectionParams,
+  tls: ResolvedTls
+): PoolConfig {
+  const config: PoolConfig = {
+    database: params.database,
+    host: params.host,
+    password: params.password,
+    port: params.port,
+    user: params.username,
+  };
+  const ssl = nodeTlsOptions(tls, params.tlsServerName);
+  if (ssl) {
+    config.ssl = ssl;
+  }
+  return config;
 }
 
 export class PostgresDriver implements Driver {
@@ -23,8 +37,9 @@ export class PostgresDriver implements Driver {
     params: ConnectionParams
   ): Promise<TestConnectionResult> {
     const start = performance.now();
+    const tls = await resolveTls(params.tls);
     const pool = new PgPool({
-      connectionString: buildPgUrl(params),
+      ...buildPgConfig(params, tls),
       connectionTimeoutMillis: 10_000,
       max: 1,
     });
@@ -47,9 +62,10 @@ export class PostgresDriver implements Driver {
   }
 
   async connect(_id: string, params: ConnectionParams): Promise<Pool> {
+    const tls = await resolveTls(params.tls);
     const pool = new PgPool({
+      ...buildPgConfig(params, tls),
       application_name: this.dbType,
-      connectionString: buildPgUrl(params),
       connectionTimeoutMillis: 10_000,
       max: 5,
     });

@@ -135,6 +135,52 @@ describe("mysqlPool.fetchSchema", () => {
     expect(schema.views.map((v) => v.name)).toStrictEqual(["active_users"]);
   });
 
+  it("reads table and column comments in the schema queries", async () => {
+    const { fakePool, query } = buildPool({
+      columns: [
+        {
+          column_comment: "1 new, 2 paid, 3 shipped",
+          column_default: null,
+          column_key: "",
+          column_name: "status",
+          data_type: "tinyint",
+          is_nullable: "NO",
+          table_name: "orders",
+        },
+        {
+          column_comment: "",
+          column_default: null,
+          column_key: "PRI",
+          column_name: "id",
+          data_type: "int",
+          is_nullable: "NO",
+          table_name: "orders",
+        },
+      ],
+      relations: [
+        {
+          table_comment: "one row per checkout",
+          table_name: "orders",
+          table_rows: 1,
+          table_type: "BASE TABLE",
+        },
+      ],
+    });
+    const pool = new MysqlPool(fakePool, "app");
+    const result = await pool.fetchSchema("app");
+    const table = must(result.schemas[0]?.tables[0], "tables[0]");
+
+    expect(query).toHaveBeenCalledTimes(4);
+    expect(sqlOf(query.mock.calls[1]?.[0])).toContain(
+      "column_comment AS column_comment"
+    );
+    expect(table.comment).toBe("one row per checkout");
+    expect(table.columns.map((c) => c.comment)).toStrictEqual([
+      "1 new, 2 paid, 3 shipped",
+      undefined,
+    ]);
+  });
+
   it("flags primary key columns via column_key='PRI'", async () => {
     const { fakePool } = buildPool({
       columns: [

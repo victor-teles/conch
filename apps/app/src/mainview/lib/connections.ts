@@ -166,4 +166,7 @@ export const connectionIdentityKey = (connection: DatabaseConnection): string =>
     connection.password,
     connection.authSource ?? null,
     connection.trustServerCertificate ?? null,
+    connection.tls ?? null,
+    connection.srv ?? null,
+    connection.ssh ?? null,
   ]);

@@ -18,6 +18,20 @@ export const isSqlDialect = (
 
 export type BindValue = string | number | boolean | null;
 
+export type TlsMode = "off" | "require" | "verify";
+
+export interface TlsOptions {
+  mode: TlsMode;
+  caCertPath?: string | null;
+}
+
+export interface SshTunnelOptions {
+  host: string;
+  port?: number | null;
+  user?: string | null;
+  identityFile?: string | null;
+}
+
 export interface ConnectionParams {
   type: string;
   host: string;
@@ -27,6 +41,10 @@ export interface ConnectionParams {
   password: string;
   authSource?: string | null;
   trustServerCertificate?: boolean | null;
+  tls?: TlsOptions | null;
+  srv?: boolean | null;
+  ssh?: SshTunnelOptions | null;
+  tlsServerName?: string | null;
 }
 
 export interface TestConnectionResult {
@@ -95,11 +113,13 @@ export interface TableItem {
   indexes: IndexItem[];
   foreignKeys: ForeignKeyItem[];
   rowEstimate: number | null;
+  comment?: string | null;
 }
 
 export interface ViewItem {
   name: string;
   columns: ColumnDetail[];
+  comment?: string | null;
 }
 
 export interface ColumnDetail {
@@ -108,6 +128,7 @@ export interface ColumnDetail {
   isNullable: boolean;
   isPrimaryKey: boolean;
   defaultValue: string | null;
+  comment?: string | null;
 }
 
 export interface IndexItem {

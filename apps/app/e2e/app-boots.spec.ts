@@ -38,7 +38,7 @@ test.describe("launcher boot", () => {
     await search.press("Enter");
 
     await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
-    await expect(page.getByLabel("⌥ ⇧ Space")).toBeVisible();
+    await expect(page.getByLabel("⌥ ⇧ Space", { exact: true })).toBeVisible();
 
     await page.keyboard.press("Escape");
     await expect(search).toBeVisible();

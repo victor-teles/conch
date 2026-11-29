@@ -16,7 +16,7 @@ import type { DatabaseConnection } from "@/lib/connections";
 import { isDirtyForm } from "@/components/connection-form/connection-form-state";
 import { getConnections } from "@/lib/connections";
 import { getErrorMessage } from "@/lib/error-message";
-import { getActiveConnection } from "@/lib/ipc";
+import { getActiveConnection, onLauncherDataChanged } from "@/lib/ipc";
 
 import type { ConnectionsState } from "./connections-reducer";
 import type { ConnectionOperations } from "./use-connection-operations";
@@ -81,6 +81,19 @@ export function ConnectionsProvider({ children }: ConnectionsProviderProps) {
       cancelled = true;
     };
   }, [attempt]);
+
+  // Setup in another window saved a connection; read again without a spinner.
+  useEffect(
+    () =>
+      onLauncherDataChanged(async () => {
+        try {
+          dispatch({ ...(await readConnections()), type: "loaded" });
+        } catch (error) {
+          console.error("[connections] could not reload", error);
+        }
+      }),
+    []
+  );
 
   const reload = useCallback(() => {
     dispatch({ type: "loading" });

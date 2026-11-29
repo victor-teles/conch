@@ -69,9 +69,13 @@ export {
 } from "./schema.ts";
 export type {
   AvailableUpdate,
+  FinishOnboardingRequest,
   LauncherNavigateView,
+  LoginItemStatus,
   RpcSchema,
+  SetLauncherHotkeyResult,
   UpdateChannel,
+  WelcomeTryView,
 } from "./schema.ts";
 export {
   CARD_VIEW_KINDS,

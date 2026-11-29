@@ -30,8 +30,9 @@ import {
   verifyAudit,
   writeMcpSettings,
 } from "@conch/core";
+import { parseConnectionOptions } from "@conch/core/connection-options";
 import { createThemeStore } from "@conch/core/themes";
-import { ConnectionPoolManager, getDriver } from "@conch/drivers";
+import { ConnectionPoolManager, testConnection } from "@conch/drivers";
 import {
   Board,
   BUNDLE_EXTENSION,
@@ -59,6 +60,12 @@ import type { LauncherController } from "./launcher.ts";
 import type { SaveOrigin } from "./mini-app-service.ts";
 import type { PanelRef } from "./panel-ref.ts";
 import type { PanelWindows } from "./panel-windows.ts";
+import type {
+  CommonHandlers,
+  LauncherOnlyMethod,
+  RequestHandlers,
+  WindowMethod,
+} from "./window-handlers.ts";
 
 import { createActionExecutor, writesUnavailable } from "./action-executor.ts";
 import { createActionService } from "./action-service.ts";
@@ -84,6 +91,7 @@ import {
 } from "./connection-access.ts";
 import { createDownloads, writeExclusive } from "./downloads.ts";
 import { feedbackUrl } from "./feedback.ts";
+import { createHotkeySetting } from "./hotkey-setting.ts";
 import {
   ACTION_RESPONSE_BYTES,
   fetchJson,
@@ -91,16 +99,22 @@ import {
   requestJson,
 } from "./http-fetch.ts";
 import {
+  hasExperimentalData,
   readActiveConnection,
   readClipboardLookups,
+  readExperimental,
   readLauncherHotkey,
   readThemeSettings,
   readWatchingPaused,
   writeActiveConnection,
   writeClipboardLookups,
+  writeExperimental,
+  writeLauncherHotkey,
   writeThemeSettings,
   writeWatchingPaused,
 } from "./launcher-config.ts";
+import { createLoginItemBinding } from "./login-item-native.ts";
+import { createLoginItemService } from "./login-item.ts";
 import { createLookupService } from "./lookup-service.ts";
 import { createMcpClientManager } from "./mcp-clients.ts";
 import { connectMcpServer } from "./mcp-connect.ts";
@@ -113,7 +127,8 @@ import {
   defaultMiniAppStore,
 } from "./mini-app-service.ts";
 import { createNativeConfirm } from "./native-confirm.ts";
-import { windowKey } from "./panel-ref.ts";
+import { createOnboarding } from "./onboarding.ts";
+import { WELCOME_PANEL, windowKey } from "./panel-ref.ts";
 import { createPasteboardTypes } from "./pasteboard-types-native.ts";
 import { createPowerProbe } from "./power-native.ts";
 import { createRunCache } from "./run-cache.ts";
@@ -126,6 +141,7 @@ import { createSourceRunner } from "./source-runner.ts";
 import { createSourceSettingsService } from "./source-settings-service.ts";
 import { createThemeService } from "./theme-service.ts";
 import { createUpdateService } from "./updater.ts";
+import { createValueHintCache } from "./value-hints.ts";
 import { createWatchService } from "./watch-service.ts";
 import {
   createWidgetService,
@@ -133,6 +149,12 @@ import {
   defaultRunLogStore,
   defaultWidgetStore,
 } from "./widget-service.ts";
+import {
+  launcherOnlyRefusals,
+  notifyingSetupChanges,
+  refuseOutsideWindow,
+  welcomeWindowHandlers,
+} from "./window-handlers.ts";
 import {
   connectionIdentity,
   createWritePermissions,
@@ -151,7 +173,8 @@ const describeSqlParams = z.object({
 });
 
 const pools = new ConnectionPoolManager();
-const schemas = createSchemaCache(pools);
+const valueHints = createValueHintCache();
+const schemas = createSchemaCache(pools, [valueHints]);
 const schemaPeek = createSchemaPeek({ pools, schemas });
 const downloads = createDownloads({
   dir: () => Utils.paths.downloads,
@@ -168,14 +191,6 @@ interface AppRpcSchema {
   // oxlint-disable-next-line typescript/no-empty-object-type, typescript/ban-types
   webview: { requests: {}; messages: RpcSchema["messages"] };
 }
-
-type RequestHandlers = {
-  [M in keyof RpcSchema["requests"]]: (
-    params: RpcSchema["requests"][M]["params"]
-  ) =>
-    | RpcSchema["requests"][M]["response"]
-    | Promise<RpcSchema["requests"][M]["response"]>;
-};
 
 type RawHandler = (params: unknown) => unknown;
 
@@ -212,63 +227,6 @@ const wrapHandlers = (handlers: RequestHandlers): RequestHandlers => {
   }
   return wrapped as RequestHandlers;
 };
-
-type LauncherOnlyMethod =
-  | "deleteAction"
-  | "deleteMiniApp"
-  | "duplicateMiniApp"
-  | "discardActionToken"
-  | "executeAction"
-  | "listActionActivity"
-  | "listActions"
-  | "listWritePermissions"
-  | "prepareAction"
-  | "prepareMiniAppAction"
-  | "proposeAction"
-  | "reviewAction"
-  | "saveAction"
-  | "setWriteActionsAllowed"
-  | "setThemeSettings"
-  | "saveTheme"
-  | "deleteTheme"
-  | "exportTheme"
-  | "importTheme";
-
-const refuseOutsideLauncher = (): never => {
-  throw new DbError("LAUNCHER_ONLY", "Actions run in the launcher.");
-};
-
-// Saving and staging depend on which window asks, so each window gets its own.
-type WindowMethod = "saveMiniApp" | "stageMiniAppAction";
-
-const refuseOutsideApp = (): never => {
-  throw new DbError(
-    "NOT_THIS_WINDOW",
-    "Only the app's own window can do that."
-  );
-};
-
-const boardRefusals = (): Pick<RequestHandlers, LauncherOnlyMethod> => ({
-  deleteAction: refuseOutsideLauncher,
-  deleteMiniApp: refuseOutsideLauncher,
-  deleteTheme: refuseOutsideLauncher,
-  discardActionToken: refuseOutsideLauncher,
-  duplicateMiniApp: refuseOutsideLauncher,
-  executeAction: refuseOutsideLauncher,
-  exportTheme: refuseOutsideLauncher,
-  importTheme: refuseOutsideLauncher,
-  listActionActivity: refuseOutsideLauncher,
-  listActions: refuseOutsideLauncher,
-  listWritePermissions: refuseOutsideLauncher,
-  prepareAction: refuseOutsideLauncher,
-  prepareMiniAppAction: refuseOutsideLauncher,
-  proposeAction: refuseOutsideLauncher,
-  reviewAction: refuseOutsideLauncher,
-  saveAction: refuseOutsideLauncher,
-  saveTheme: refuseOutsideLauncher,
-  setThemeSettings: refuseOutsideLauncher,
-  setWriteActionsAllowed: refuseOutsideLauncher,
-});
 
 export interface AppHost {
   launcher(): LauncherController | null;
@@ -469,6 +427,14 @@ export function createAppRpcs(host: AppHost) {
     sha256: (text) => createHash("sha256").update(text).digest("hex"),
   });
   const miniAppStore = defaultMiniAppStore();
+  const experimentalPriorUse = () =>
+    hasExperimentalData({
+      actions: actionStore.list,
+      httpEndpoints: httpEndpoints.list,
+      mcpServers: mcpServers.list,
+      miniApps: miniAppStore.listMiniApps,
+      widgets: widgetStore.listWidgets,
+    });
   const miniAppGen = createMiniAppGenService({
     catalogFor: (request) =>
       buildGenerationCatalog(
@@ -548,19 +514,23 @@ export function createAppRpcs(host: AppHost) {
       watches.connectionUsed(connectionId);
     }
   };
-  const pickJsonFile = async (): Promise<string | null> => {
+  const pickOneFile = async (
+    allowedFileTypes: string,
+    startingFolder: string
+  ): Promise<string | null> => {
     const pick = () =>
       Utils.openFileDialog({
-        allowedFileTypes: "json",
+        allowedFileTypes,
         allowsMultipleSelection: false,
         canChooseDirectory: false,
         canChooseFiles: true,
-        startingFolder: Utils.paths.downloads,
+        startingFolder,
       });
     const launcher = host.launcher();
     const paths = await (launcher ? launcher.runModal(pick) : pick());
     return paths.find((path) => path.length > 0) ?? null;
   };
+  const pickJsonFile = () => pickOneFile("json", Utils.paths.downloads);
   const boards = createBoardService({
     boards: createBoardStore(parseWith(Board)),
     getWidget: widgetStore.getWidget,
@@ -633,7 +603,16 @@ export function createAppRpcs(host: AppHost) {
     supported: process.platform === "darwin",
     tools: {
       askPorts: (target) =>
-        buildAskPorts({ loadModel: loadAskModel, pools, schemas }, target),
+        buildAskPorts(
+          {
+            listWidgets: widgets.listWidgets,
+            loadModel: loadAskModel,
+            pools,
+            schemas,
+            valueHints,
+          },
+          target
+        ),
       hasAiModel: async () => (await loadAskModel()) !== null,
       listWidgets: widgets.listWidgets,
       loadSchema: (connectionId, database) =>
@@ -681,11 +660,13 @@ export function createAppRpcs(host: AppHost) {
     updater: Updater,
   });
   const asks = createAskService({
+    listWidgets: widgets.listWidgets,
     loadModel: loadAskModel,
     pools,
     rememberAsk: widgets.rememberAsk,
     schemas,
     send: (message) => launcherRpc?.send.askEvent(message),
+    valueHints,
   });
   const lookups = createLookupService({
     pools,
@@ -730,6 +711,7 @@ export function createAppRpcs(host: AppHost) {
   const appWindowMethods = (
     appId: string
   ): Pick<RequestHandlers, WindowMethod> => ({
+    finishOnboarding: refuseOutsideWindow,
     saveMiniApp: (request) => saveApp(request, { appId, kind: "window" }),
     stageMiniAppAction: async (request) => {
       const ref = { id: appId, kind: "app" } as const;
@@ -742,7 +724,29 @@ export function createAppRpcs(host: AppHost) {
       getLauncher()?.navigate({ kind: "mini-app-action", request: staged });
     },
   });
-  const common: Omit<RequestHandlers, LauncherOnlyMethod | WindowMethod> = {
+  const onboarding = createOnboarding({
+    closeWindow: () => host.panelWindows()?.close(WELCOME_PANEL),
+    countConnections: async () => {
+      const connections = await getConnections();
+      return connections.length;
+    },
+    now: () => new Date(),
+    openWindow: async () => {
+      await host.panelWindows()?.open(WELCOME_PANEL, "Welcome to Conch");
+    },
+    showLauncher: (view) => getLauncher()?.navigate(view),
+  });
+  const hotkeySetting = createHotkeySetting({
+    announce: (accelerator) => {
+      for (const rpc of live) {
+        rpc.send.launcherHotkeyChanged({ accelerator });
+      }
+    },
+    owner: getLauncher,
+    write: writeLauncherHotkey,
+  });
+  const loginItem = createLoginItemService(createLoginItemBinding());
+  const common: CommonHandlers = {
     acknowledgeAlert: ({ watchId }) => watches.acknowledge(watchId),
     addBoardTile: ({ boardId, widgetId }) => boards.addTile(boardId, widgetId),
     addSampleDatabase: () => sample.add(),
@@ -765,7 +769,7 @@ export function createAppRpcs(host: AppHost) {
     clearRecentAsks: () => widgets.clearRecentAsks(),
     connectToDatabase: async ({ connectionId, params }) => {
       schemas.invalidate(connectionId);
-      await pools.connect(connectionId, params);
+      await pools.connect(connectionId, await parseConnectionOptions(params));
       watches.connectionUsed(connectionId);
     },
     copyImage: ({ pngBase64 }) => {
@@ -816,6 +820,13 @@ export function createAppRpcs(host: AppHost) {
       return { enabled: clipboardSetting.enabled };
     },
     getConnections: () => getConnections(),
+    getExperimental: async () => {
+      const [enabled, activity] = await Promise.all([
+        readExperimental(experimentalPriorUse),
+        readAudit({ limit: 1 }, (raw) => raw),
+      ]);
+      return { enabled, hasActivity: activity.length > 0 };
+    },
     getHistory: ({ connectionId, limit, offset }) =>
       getHistory(connectionId, limit ?? null, offset ?? null),
     getLauncherHotkey: () => readLauncherHotkey(),
@@ -919,12 +930,15 @@ export function createAppRpcs(host: AppHost) {
       clipboardSetting.enabled = await writeClipboardLookups(enabled);
       return { enabled: clipboardSetting.enabled };
     },
+    setExperimental: async ({ enabled }) => ({
+      enabled: await writeExperimental(enabled),
+    }),
     setMcpToolRead: (request) => sourceSettings.setMcpToolRead(request),
     setMiniAppValues: (request) => miniApps.setValues(request),
     setWatchingPaused: ({ paused }) => watches.setPaused(paused),
     testAiSettings: (input) => testAiSettings(input),
-    testConnection: ({ params }) =>
-      getDriver(params.type).testConnection(params),
+    testConnection: async ({ params }) =>
+      testConnection(await parseConnectionOptions(params)),
     testHttpEndpoint: ({ endpointId }) =>
       sourceSettings.testHttpEndpoint(endpointId),
     testMcpServer: ({ serverId }) => sourceSettings.testMcpServer(serverId),
@@ -950,48 +964,90 @@ export function createAppRpcs(host: AppHost) {
       return outcome;
     },
     exportTheme: ({ themeId }) => themes.exportTheme(themeId),
+    getLoginItem: () => loginItem.status(),
     importTheme: () => themes.importTheme(),
     listActionActivity: (request) => actions.listActivity(request),
     listActions: ({ widgetId }) => actions.listActions(widgetId),
     listWritePermissions: () => writePermissions.list(),
+    openLoginItemSettings: () => loginItem.openSettings(),
+    openWelcome: () => onboarding.open(),
+    pauseLauncherHotkey: ({ paused }) => hotkeySetting.pause(paused),
+    pickCaCertificate: () => pickOneFile("pem,crt,cer", Utils.paths.home),
+    pickSshIdentityFile: () =>
+      pickOneFile("*", path.join(Utils.paths.home, ".ssh")),
     prepareAction: (request) => actions.prepareAction(request),
     prepareMiniAppAction: (request) => miniApps.prepareAction(request),
     proposeAction: (request) => actions.proposeAction(request),
     reviewAction: (request) => actions.reviewAction(request),
     saveAction: (request) => actions.saveAction(request),
     saveTheme: ({ theme }) => themes.saveTheme(theme),
+    setLauncherHotkey: ({ accelerator }) => hotkeySetting.set(accelerator),
+    setLoginItem: ({ enabled }) =>
+      loginItem.setEnabled(z.boolean().parse(enabled)),
     setThemeSettings: ({ settings }) => themes.setSettings(settings),
     setWriteActionsAllowed: (request) => writePermissions.setAllowed(request),
   };
   const launcherHandlers = wrapHandlers({
     ...common,
     ...launcherOnly,
+    finishOnboarding: refuseOutsideWindow,
     runWidget: async (request) => {
       const outcome = await widgets.runWidget(request, { cacheRun: true });
       await widgetConnectionUsed(request.widgetId);
       return outcome;
     },
     saveMiniApp: (request) => saveApp(request, { kind: "launcher" }),
-    stageMiniAppAction: refuseOutsideApp,
+    stageMiniAppAction: refuseOutsideWindow,
   });
   const boardHandlers = wrapHandlers({
     ...common,
-    ...boardRefusals(),
-    saveMiniApp: refuseOutsideApp,
-    stageMiniAppAction: refuseOutsideApp,
+    ...launcherOnlyRefusals(),
+    finishOnboarding: refuseOutsideWindow,
+    saveMiniApp: refuseOutsideWindow,
+    stageMiniAppAction: refuseOutsideWindow,
   });
+  const welcomeHandlers = wrapHandlers(
+    welcomeWindowHandlers(
+      {
+        ...common,
+        ...notifyingSetupChanges(common, () =>
+          launcherRpc?.send.launcherDataChanged({})
+        ),
+      },
+      {
+        getLoginItem: launcherOnly.getLoginItem,
+        openLoginItemSettings: launcherOnly.openLoginItemSettings,
+        pauseLauncherHotkey: launcherOnly.pauseLauncherHotkey,
+        pickCaCertificate: launcherOnly.pickCaCertificate,
+        pickSshIdentityFile: launcherOnly.pickSshIdentityFile,
+        setLauncherHotkey: launcherOnly.setLauncherHotkey,
+        setLoginItem: launcherOnly.setLoginItem,
+      },
+      (request) => onboarding.finish(request)
+    )
+  );
 
   // Bun binds each window's RPC to the panel it opened, so an app window's
   // app id comes from bun, never from what the window sends.
+  const handlersFor = (ref: PanelRef): RequestHandlers => {
+    switch (ref.kind) {
+      case "app": {
+        return wrapHandlers({
+          ...common,
+          ...launcherOnlyRefusals(),
+          ...appWindowMethods(ref.id),
+        });
+      }
+      case "welcome": {
+        return welcomeHandlers;
+      }
+      default: {
+        return boardHandlers;
+      }
+    }
+  };
   const createWindowRpc = (ref: PanelRef): AppRpc => {
-    const handlers =
-      ref.kind === "app"
-        ? wrapHandlers({
-            ...common,
-            ...boardRefusals(),
-            ...appWindowMethods(ref.id),
-          })
-        : boardHandlers;
+    const handlers = handlersFor(ref);
     const rpc = defineAppRpc(handlers);
     live.add(rpc);
     return rpc;
@@ -1027,6 +1083,7 @@ export function createAppRpcs(host: AppHost) {
       stop: () => {
         updates.stop();
         watches.stop();
+        pools.closeAll();
         mcpClients.closeAll();
         notifier.dispose();
         stopAgents();
@@ -1034,6 +1091,7 @@ export function createAppRpcs(host: AppHost) {
     },
     createWindowRpc,
     launcherRpc,
+    onboarding,
     openBoardWindow,
     releaseWindowRpc: (rpc: AppRpc) => {
       live.delete(rpc);

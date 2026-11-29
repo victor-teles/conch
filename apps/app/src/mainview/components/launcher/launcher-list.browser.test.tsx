@@ -19,6 +19,7 @@ const commands = rootCommands({
   openImport: vi.fn(),
   openSettings: vi.fn(),
   openThemes: vi.fn(),
+  openWelcome: vi.fn(),
   sendFeedback: vi.fn(),
   startMode: vi.fn(),
 });
@@ -50,7 +51,7 @@ describe("launcher list", () => {
     await expect
       .element(screen.getByRole("group", { name: "Commands" }))
       .toBeVisible();
-    expect(screen.getByRole("option").all()).toHaveLength(15);
+    expect(screen.getByRole("option").all()).toHaveLength(16);
     expect(screen.getByRole("option", { name: /Settings/ }).element().id).toBe(
       optionId("settings")
     );

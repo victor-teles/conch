@@ -37,9 +37,22 @@ export interface WidgetAction extends MenuAction {
   id: WidgetActionId;
 }
 
+export type ActionAuthoring = "offered" | "hidden";
+
+const authoringActions: WidgetAction[] = [
+  { icon: PlusIcon, id: "add-action", label: "Add Action…", tone: "default" },
+  {
+    icon: ListChecksIcon,
+    id: "manage-actions",
+    label: "Manage Actions…",
+    tone: "default",
+  },
+];
+
 export const widgetActions = (
   context: ResultContext,
-  watching: readonly WatchAction[] = []
+  watching: readonly WatchAction[] = [],
+  authoring: ActionAuthoring = "offered"
 ): WidgetAction[] => [
   ...exportActions(context),
   {
@@ -54,13 +67,7 @@ export const widgetActions = (
     label: "Edit Inputs",
     tone: "default",
   },
-  { icon: PlusIcon, id: "add-action", label: "Add Action…", tone: "default" },
-  {
-    icon: ListChecksIcon,
-    id: "manage-actions",
-    label: "Manage Actions…",
-    tone: "default",
-  },
+  ...(authoring === "offered" ? authoringActions : []),
   { icon: PencilIcon, id: "rename", label: "Rename", tone: "default" },
   { icon: CopyPlusIcon, id: "duplicate", label: "Duplicate", tone: "default" },
   {

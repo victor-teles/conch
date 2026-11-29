@@ -14,6 +14,7 @@ import type {
 } from "@conch/core";
 
 import { DbError, validateSchemaName } from "@conch/core";
+import { tlsFailure } from "@conch/core/tls";
 
 const VIEW_ENGINES = new Set(["View", "MaterializedView", "LiveView"]);
 
@@ -31,6 +32,7 @@ interface TableRow {
   name: string;
   engine: string;
   total_rows: string | number | null;
+  comment?: string | null;
 }
 
 interface ColumnRow {
@@ -39,6 +41,7 @@ interface ColumnRow {
   type: string;
   is_in_primary_key: number | string;
   default_expression: string | null;
+  comment?: string | null;
 }
 
 interface DataSkippingIndexRow {
@@ -54,11 +57,13 @@ interface TableLike {
   indexes: IndexItem[];
   foreignKeys: ForeignKeyItem[];
   rowEstimate: number | null;
+  comment?: string;
 }
 
 interface ViewLike {
   name: string;
   columns: ColumnDetail[];
+  comment?: string;
 }
 
 interface JsonCompactResult {
@@ -272,7 +277,7 @@ async function fetchTables(
 ): Promise<TableRow[]> {
   const rs = await client.query({
     format: "JSON",
-    query: `SELECT name, engine, total_rows
+    query: `SELECT name, engine, total_rows, comment
             FROM system.tables
             WHERE database = {database:String} AND is_temporary = 0
             ORDER BY name`,
@@ -288,7 +293,7 @@ async function fetchAllColumns(
 ): Promise<ColumnRow[]> {
   const rs = await client.query({
     format: "JSON",
-    query: `SELECT table, name, type, is_in_primary_key, default_expression
+    query: `SELECT table, name, type, is_in_primary_key, default_expression, comment
             FROM system.columns
             WHERE database = {database:String}
             ORDER BY table, position`,
@@ -314,6 +319,12 @@ async function fetchAllDataSkippingIndices(
   return json.data ?? [];
 }
 
+function commentOf(comment: string | null | undefined): {
+  comment?: string;
+} {
+  return comment ? { comment } : {};
+}
+
 function buildSchemaItem(
   relations: TableRow[],
   columns: ColumnRow[],
@@ -324,7 +335,7 @@ function buildSchemaItem(
 
   for (const r of relations) {
     if (VIEW_ENGINES.has(r.engine)) {
-      views.set(r.name, { columns: [], name: r.name });
+      views.set(r.name, { columns: [], name: r.name, ...commentOf(r.comment) });
     } else {
       tables.set(r.name, {
         columns: [],
@@ -332,6 +343,7 @@ function buildSchemaItem(
         indexes: [],
         name: r.name,
         rowEstimate: parseRowEstimate(r.total_rows),
+        ...commentOf(r.comment),
       });
     }
   }
@@ -351,6 +363,7 @@ function buildSchemaItem(
       isNullable,
       isPrimaryKey: c.is_in_primary_key === 1 || c.is_in_primary_key === "1",
       name: c.name,
+      ...commentOf(c.comment),
     });
   }
 
@@ -375,6 +388,10 @@ function buildSchemaItem(
 export function mapClickhouseError(err: unknown): DbError {
   if (err instanceof DbError) {
     return err;
+  }
+  const tls = tlsFailure(err);
+  if (tls) {
+    return tls;
   }
   if (err instanceof AggregateError && err.errors.length > 0) {
     const [inner, ...rest] = err.errors;

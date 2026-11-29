@@ -67,6 +67,7 @@ describe("trayMenu", () => {
     expect(labels(trayMenu(status()))).toStrictEqual([
       "Open Launcher",
       "Settings…",
+      "Set Up Conch…",
       "—",
       "Quit Conch",
     ]);
@@ -105,6 +106,7 @@ describe("trayMenu", () => {
       "—",
       "Open Launcher",
       "Settings…",
+      "Set Up Conch…",
       "—",
       "Quit Conch",
     ]);
@@ -133,6 +135,7 @@ describe("trayMenu", () => {
       "—",
       "Open Launcher",
       "Settings…",
+      "Set Up Conch…",
       "—",
       "Quit Conch",
     ]);
@@ -202,6 +205,9 @@ describe("trayActionOf", () => {
     expect(
       trayActionOf({ data: { action: TRAY_ACTIONS.watches } })
     ).toStrictEqual({ kind: "watches" });
+    expect(
+      trayActionOf({ data: { action: TRAY_ACTIONS.welcome } })
+    ).toStrictEqual({ kind: "welcome" });
   });
 
   it("validates the watched widget target", () => {

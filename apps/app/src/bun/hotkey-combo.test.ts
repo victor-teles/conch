@@ -24,6 +24,10 @@ describe("parseHotkeyCombo", () => {
     expect(parseHotkeyCombo(accelerator)).toStrictEqual(combo);
   });
 
+  it("takes a bare F-key, the one key that needs no modifier", () => {
+    expect(parseHotkeyCombo("F5")).toStrictEqual({ keyCode: 96, modifiers: 0 });
+  });
+
   it("counts a repeated modifier once", () => {
     expect(parseHotkeyCombo("Cmd+Command+Space")).toStrictEqual({
       keyCode: 49,
@@ -31,7 +35,7 @@ describe("parseHotkeyCombo", () => {
     });
   });
 
-  it.each(["", "Space", "Option+", "Option+Nope", "Hyper+Space"])(
+  it.each(["", "Space", "K", "Option+", "Option+Nope", "Hyper+Space"])(
     "refuses %j",
     (accelerator) => {
       expect(parseHotkeyCombo(accelerator)).toBeNull();

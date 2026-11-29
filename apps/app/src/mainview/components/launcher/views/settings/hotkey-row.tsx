@@ -1,15 +1,14 @@
 import { RotateCwIcon } from "lucide-react";
 
-import { KeyCombo } from "@/components/launcher/key-combo";
+import { HotkeyRecorder } from "@/components/hotkey-recorder/hotkey-recorder";
 import { Pressable } from "@/components/motion/pressable";
 import { Reveal } from "@/components/motion/reveal";
-import { formatAccelerator } from "@/lib/format-accelerator";
 
 import { SettingRow } from "./setting-row";
 import { useLauncherHotkeySetting } from "./use-launcher-hotkey-setting";
 
 export function HotkeyRow() {
-  const { retry, setting } = useLauncherHotkeySetting();
+  const { change, retry, setting } = useLauncherHotkeySetting();
 
   return (
     <SettingRow
@@ -25,7 +24,11 @@ export function HotkeyRow() {
       ) : null}
       {setting.status === "ready" ? (
         <Reveal>
-          <KeyCombo keys={formatAccelerator(setting.accelerator)} />
+          <HotkeyRecorder
+            onChange={change}
+            value={setting.accelerator}
+            variant="settings"
+          />
         </Reveal>
       ) : null}
       {setting.status === "error" ? (

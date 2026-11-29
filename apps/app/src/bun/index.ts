@@ -55,8 +55,14 @@ async function main(): Promise<void> {
     baseUrl: LAUNCHER_URL,
     createRpc: rpcs.createWindowRpc,
     now: () => Date.now(),
+    onClosed: (ref) => {
+      if (ref.kind === "welcome") {
+        rpcs?.onboarding.windowClosed();
+      }
+    },
     releaseRpc: rpcs.releaseWindowRpc,
   });
+  const welcome = await rpcs.onboarding.decideAtLaunch();
 
   const releaseFocus = () => {
     const next = windows
@@ -91,9 +97,11 @@ async function main(): Promise<void> {
           windows?.state(returnWindowKey).focusedWindowKey ?? returnWindowKey;
       },
       onInstallUpdate: rpcs.background.installUpdate,
+      onOpenWelcome: rpcs.onboarding.open,
       onWatchedOpened: rpcs.background.acknowledge,
       releaseFocus,
       rpc: rpcs.launcherRpc,
+      startHidden: welcome === "open",
       summonOffer: rpcs.summonOffer,
       url: LAUNCHER_URL,
     });
@@ -102,6 +110,9 @@ async function main(): Promise<void> {
     return;
   }
   links.flush();
+  if (welcome === "open") {
+    await rpcs.onboarding.open();
+  }
 
   ApplicationMenu.setApplicationMenu(APPLICATION_MENU);
   ApplicationMenu.on("application-menu-clicked", (event) => {

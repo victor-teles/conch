@@ -5,6 +5,7 @@ import { render } from "vitest-browser-react";
 import type { DatabaseConnection } from "@/lib/connections";
 
 import { AppProviders } from "@/components/app-providers";
+import { ExperimentalProvider } from "@/components/experimental/experimental-provider";
 import { ConnectionsProvider } from "@/components/launcher/connections/connections-provider";
 import { WatchesProvider } from "@/components/watches/watches-provider";
 import { WidgetsProvider } from "@/components/widgets/widgets-provider";
@@ -43,7 +44,9 @@ export const mockLauncherIpc = ({
     getAppVersion: () => "1.4.0",
     getClipboardLookups: () => ({ enabled: false }),
     getConnections: () => store.connections,
+    getExperimental: () => ({ enabled: true, hasActivity: false }),
     getLauncherHotkey: () => "Option+Shift+Space",
+    getLoginItem: () => "disabled",
     getMcpSettings: () => makeMcpSettings(),
     getThemeState: () => themes.getThemeState(),
     getUpdateChannel: () => "stable",
@@ -60,6 +63,7 @@ export const mockLauncherIpc = ({
     listWidgetTrends: () => ({}),
     listWidgets: () => [],
     listWritePermissions: () => [],
+    pauseLauncherHotkey: () => null,
     resizeLauncher: () => null,
     saveConnections: (payload) => {
       store.connections = payload.connections as DatabaseConnection[];
@@ -81,10 +85,12 @@ export const mockLauncherIpc = ({
 export const renderWithConnections = (ui: ReactNode) =>
   render(
     <AppProviders>
-      <ConnectionsProvider>
-        <WidgetsProvider>
-          <WatchesProvider>{ui}</WatchesProvider>
-        </WidgetsProvider>
-      </ConnectionsProvider>
+      <ExperimentalProvider>
+        <ConnectionsProvider>
+          <WidgetsProvider>
+            <WatchesProvider>{ui}</WatchesProvider>
+          </WidgetsProvider>
+        </ConnectionsProvider>
+      </ExperimentalProvider>
     </AppProviders>
   );

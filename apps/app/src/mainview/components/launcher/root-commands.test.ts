@@ -21,6 +21,7 @@ const handlers = () => ({
   openImport: vi.fn(),
   openSettings: vi.fn(),
   openThemes: vi.fn(),
+  openWelcome: vi.fn(),
   sendFeedback: vi.fn(),
   startMode: vi.fn(),
 });
@@ -53,6 +54,48 @@ describe("rootCommands", () => {
     expect(filterCommands(offered, "demo").at(0)?.title).toBe(
       "Try the Sample Database"
     );
+  });
+
+  it("leaves out app, source and activity commands that are not offered", () => {
+    const all = commands();
+    const core = rootCommands({
+      ...handlers(),
+      newApp: null,
+      newSourceWidget: null,
+      openActivity: null,
+    });
+
+    expect(core.map((command) => command.id)).toStrictEqual(
+      all
+        .map((command) => command.id)
+        .filter(
+          (id) => !["new-app", "new-source-widget", "activity"].includes(id)
+        )
+    );
+    expect(filterCommands(core, "new app")).not.toContainEqual(
+      expect.objectContaining({ id: "new-app" })
+    );
+  });
+
+  it("keeps every command in today's order when all are offered", () => {
+    expect(commands().map((command) => command.id)).toStrictEqual([
+      "add-connection",
+      "new-board",
+      "new-app",
+      "new-source-widget",
+      "run-sql",
+      "browse-tables",
+      "switch-connection",
+      "history",
+      "activity",
+      "settings",
+      "themes",
+      "export-bundle",
+      "import-bundle",
+      "set-up",
+      "send-feedback",
+      "hide",
+    ]);
   });
 
   it("leaves the sample database out once it is not offered", () => {
@@ -89,10 +132,18 @@ describe("rootCommands", () => {
   });
 });
 
+describe("the setup command", () => {
+  it("is found by the words people use for first-run setup", () => {
+    for (const query of ["welcome", "onboarding", "setup"]) {
+      expect(filterCommands(commands(), query).at(0)?.id).toBe("set-up");
+    }
+  });
+});
+
 describe("filterCommands", () => {
   it("returns every command for an empty or blank query", () => {
-    expect(filterCommands(commands(), "")).toHaveLength(15);
-    expect(filterCommands(commands(), "   ")).toHaveLength(15);
+    expect(filterCommands(commands(), "")).toHaveLength(16);
+    expect(filterCommands(commands(), "   ")).toHaveLength(16);
   });
 
   it("matches titles fuzzily", () => {

@@ -1,7 +1,9 @@
 export interface PanelRef {
-  kind: "board" | "app";
+  kind: "board" | "app" | "welcome";
   id: string;
 }
+
+export const WELCOME_PANEL: PanelRef = { id: "main", kind: "welcome" };
 
 // Boards keep their bare id so frames saved before apps existed still
 // restore; every other kind, and a board id that looks prefixed, is

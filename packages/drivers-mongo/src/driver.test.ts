@@ -56,6 +56,9 @@ const buildFakeClient = (
   return fake;
 };
 
+const OFF = { mode: "off" } as const;
+const PEM = "-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n";
+
 const stubReturn = (value: unknown) =>
   function stubReturn() {
     return value;
@@ -79,6 +82,19 @@ describe("buildMongoUri", () => {
     ).toBe("mongodb://user%20name:p%40ss%2Fword@localhost:27017/");
   });
 
+  it("builds an SRV URI without a port", () => {
+    expect(
+      buildMongoUri(
+        params({
+          host: "cluster0.abcde.mongodb.net",
+          password: "p@ss",
+          srv: true,
+          username: "app",
+        })
+      )
+    ).toBe("mongodb+srv://app:p%40ss@cluster0.abcde.mongodb.net/");
+  });
+
   it("omits password colon when only username is present", () => {
     expect(buildMongoUri(params({ password: "", username: "alice" }))).toBe(
       "mongodb://alice@localhost:27017/"
@@ -88,7 +104,7 @@ describe("buildMongoUri", () => {
 
 describe("buildMongoClientOptions", () => {
   it("sets the provided appName and a serverSelectionTimeoutMS", () => {
-    const options = buildMongoClientOptions(params(), "mongodb");
+    const options = buildMongoClientOptions(params(), "mongodb", OFF);
     expect(options.appName).toBe("mongodb");
     expect(options.serverSelectionTimeoutMS).toBe(10_000);
     expect(options.authSource).toBeUndefined();
@@ -98,7 +114,8 @@ describe("buildMongoClientOptions", () => {
   it("passes authSource through when set", () => {
     const options = buildMongoClientOptions(
       params({ authSource: "admin" }),
-      "mongodb"
+      "mongodb",
+      OFF
     );
     expect(options.authSource).toBe("admin");
   });
@@ -106,10 +123,55 @@ describe("buildMongoClientOptions", () => {
   it("enables tls and allows invalid certs when trustServerCertificate is true", () => {
     const options = buildMongoClientOptions(
       params({ trustServerCertificate: true }),
-      "mongodb"
+      "mongodb",
+      OFF
     );
     expect(options.tls).toBeTruthy();
     expect(options.tlsAllowInvalidCertificates).toBeTruthy();
+  });
+
+  it("keeps the pre-TLS options for a connection without tls", () => {
+    expect(buildMongoClientOptions(params(), "mongodb", OFF)).toStrictEqual({
+      appName: "mongodb",
+      serverSelectionTimeoutMS: 10_000,
+    });
+  });
+
+  it("turns TLS on without checking the certificate for require", () => {
+    const options = buildMongoClientOptions(params(), "mongodb", {
+      mode: "require",
+    });
+    expect(options.tls).toBeTruthy();
+    expect(options.tlsAllowInvalidCertificates).toBeTruthy();
+  });
+
+  it("checks the certificate against the system roots for verify", () => {
+    const options = buildMongoClientOptions(params(), "mongodb", {
+      ca: null,
+      mode: "verify",
+    });
+    expect(options.tls).toBeTruthy();
+    expect(options.tlsAllowInvalidCertificates).toBeUndefined();
+    expect(options.ca).toBeUndefined();
+  });
+
+  it("checks the certificate against the chosen CA for verify", () => {
+    const options = buildMongoClientOptions(params(), "mongodb", {
+      ca: PEM,
+      mode: "verify",
+    });
+    expect(options.tls).toBeTruthy();
+    expect(options.ca).toBe(PEM);
+    expect(options.tlsAllowInvalidCertificates).toBeUndefined();
+  });
+
+  it("lets an explicit verify override the legacy trust flag", () => {
+    const options = buildMongoClientOptions(
+      params({ trustServerCertificate: true }),
+      "mongodb",
+      { ca: null, mode: "verify" }
+    );
+    expect(options.tlsAllowInvalidCertificates).toBeUndefined();
   });
 });
 
@@ -278,5 +340,29 @@ describe("mongoDriver.connect", () => {
     }
     expect(caught).toBeInstanceOf(DbError);
     expect((caught as DbError).message).toBe("dns failure");
+  });
+});
+
+describe("buildMongoClientOptions through an SSH tunnel", () => {
+  const tunnelled = params({
+    host: "127.0.0.1",
+    port: 50_000,
+    ssh: { host: "bastion" },
+    tlsServerName: "mongo.internal",
+  });
+
+  it("talks to the one forwarded member", () => {
+    const options = buildMongoClientOptions(tunnelled, "mongodb", OFF);
+    expect(options.directConnection).toBeTruthy();
+    expect(options.servername).toBeUndefined();
+  });
+
+  it("checks the certificate against the real host name", () => {
+    const options = buildMongoClientOptions(tunnelled, "mongodb", {
+      ca: null,
+      mode: "verify",
+    });
+    expect(options.tls).toBeTruthy();
+    expect(options.servername).toBe("mongo.internal");
   });
 });

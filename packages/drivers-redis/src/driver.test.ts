@@ -15,7 +15,8 @@ vi.mock<typeof IORedis>(
     }) as unknown as typeof IORedis
 );
 
-const { RedisDriver, parseDbIndex } = await import("./driver.ts");
+const { RedisDriver, buildRedisOptions, parseDbIndex } =
+  await import("./driver.ts");
 const { RedisPool } = await import("./pool.ts");
 
 const params = (overrides: Partial<ConnectionParams> = {}): ConnectionParams =>
@@ -31,6 +32,8 @@ const params = (overrides: Partial<ConnectionParams> = {}): ConnectionParams =>
 
 interface FakeClient {
   connect: ReturnType<typeof vi.fn>;
+  off: ReturnType<typeof vi.fn>;
+  on: ReturnType<typeof vi.fn>;
   ping: ReturnType<typeof vi.fn>;
   quit: ReturnType<typeof vi.fn>;
   disconnect: ReturnType<typeof vi.fn>;
@@ -48,6 +51,8 @@ const buildFakeClient = (
     await Promise.resolve();
   }),
   disconnect: vi.fn(),
+  off: vi.fn(),
+  on: vi.fn(),
   ping: vi.fn(pingImpl),
   quit: vi.fn(async () => {
     await Promise.resolve();
@@ -84,6 +89,45 @@ describe("parseDbIndex", () => {
 
   it("returns 0 for negative values", () => {
     expect(parseDbIndex("-1")).toBe(0);
+  });
+});
+
+describe("buildRedisOptions", () => {
+  const PEM = "-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n";
+
+  it("keeps the pre-TLS options for a connection without tls", () => {
+    expect(
+      buildRedisOptions(
+        params({ database: "2", password: "secret", username: "default" }),
+        "redis",
+        { mode: "off" }
+      )
+    ).toStrictEqual({
+      connectionName: "redis",
+      db: 2,
+      enableOfflineQueue: false,
+      host: "localhost",
+      lazyConnect: true,
+      maxRetriesPerRequest: 1,
+      password: "secret",
+      port: 6379,
+      username: "default",
+    });
+  });
+
+  it("encrypts without checking the certificate for require", () => {
+    expect(
+      buildRedisOptions(params(), "redis", { mode: "require" }).tls
+    ).toStrictEqual({ rejectUnauthorized: false });
+  });
+
+  it("checks the certificate for verify, with or without a CA", () => {
+    expect(
+      buildRedisOptions(params(), "redis", { ca: null, mode: "verify" }).tls
+    ).toStrictEqual({ rejectUnauthorized: true });
+    expect(
+      buildRedisOptions(params(), "redis", { ca: PEM, mode: "verify" }).tls
+    ).toStrictEqual({ ca: PEM, rejectUnauthorized: true });
   });
 });
 
@@ -130,6 +174,43 @@ describe("redisDriver.testConnection", () => {
         username: "alice",
       })
     );
+    expect(RedisMock.mock.calls[0]?.[0]).not.toHaveProperty("tls");
+  });
+
+  it("passes the TLS mode to the client", async () => {
+    const fake = buildFakeClient();
+    RedisMock.mockImplementation(stubReturn(fake));
+
+    await new RedisDriver().testConnection(
+      params({ tls: { mode: "require" } })
+    );
+
+    expect(RedisMock).toHaveBeenCalledWith(
+      expect.objectContaining({ tls: { rejectUnauthorized: false } })
+    );
+  });
+
+  it("explains a certificate failure that ioredis reports as a closed connection", async () => {
+    const fake = buildFakeClient();
+    fake.connect.mockImplementation(async () => {
+      await Promise.resolve();
+      const [, onError] = fake.on.mock.calls[0] as [
+        string,
+        (error: unknown) => void,
+      ];
+      onError(
+        Object.assign(new Error("unable to verify the first certificate"), {
+          code: "UNABLE_TO_VERIFY_LEAF_SIGNATURE",
+        })
+      );
+      throw new Error("Connection is closed.");
+    });
+    RedisMock.mockImplementation(stubReturn(fake));
+
+    await expect(
+      new RedisDriver().testConnection(params({ tls: { mode: "verify" } }))
+    ).rejects.toMatchObject({ code: "TLS_CERTIFICATE" });
+    expect(fake.off).toHaveBeenCalledWith("error", expect.any(Function));
   });
 
   it("returns success with a non-negative latency on a healthy probe", async () => {
@@ -270,5 +351,24 @@ describe("redisDriver.connect", () => {
     }
     expect(caught).toBeInstanceOf(DbError);
     expect((caught as DbError).message).toBe("dns failure");
+  });
+});
+
+describe("buildRedisOptions through an SSH tunnel", () => {
+  it("names the real host for TLS", () => {
+    const options = buildRedisOptions(
+      params({
+        host: "127.0.0.1",
+        port: 50_000,
+        tlsServerName: "cache.internal",
+      }),
+      "redis",
+      { ca: null, mode: "verify" }
+    );
+    expect(options.host).toBe("127.0.0.1");
+    expect(options.tls).toStrictEqual({
+      rejectUnauthorized: true,
+      servername: "cache.internal",
+    });
   });
 });

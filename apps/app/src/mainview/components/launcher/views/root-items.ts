@@ -96,6 +96,7 @@ interface BuildRootSectionsInput {
   alerts?: readonly RootAlert[];
   draft?: FormState | null;
   fallbacks?: readonly LauncherCommand[];
+  offerBuildApp?: boolean;
 }
 
 const boardTerms = (board: Board) => [board.name];
@@ -276,6 +277,7 @@ export const buildRootSections = (
     lookupWith = null,
     draft = null,
     fallbacks = [],
+    offerBuildApp = true,
   } = input;
   const prompt = query.trim();
   const typed = lookupSection("typed", lookup, lookupWith);
@@ -303,7 +305,7 @@ export const buildRootSections = (
   const leading: RootSection | null =
     nothingMatched && aiSetup
       ? { id: "ask", items: [commandItem(aiSetup)], label: "Ask" }
-      : askSection(prompt, askWith);
+      : askSection(prompt, askWith, offerBuildApp);
   return [
     ...leadingSections(leading, typed, lookup),
     ...present([resultsSection, fallbackSection(prompt, fallbacks)]),
@@ -312,23 +314,30 @@ export const buildRootSections = (
 
 const askSection = (
   prompt: string,
-  askWith: DatabaseConnection | null
-): RootSection | null =>
-  askWith
-    ? {
-        id: "ask",
-        items: [
-          { connection: askWith, id: ASK_ITEM_ID, kind: "ask", prompt },
-          {
-            connection: askWith,
-            id: BUILD_APP_ITEM_ID,
-            kind: "build-app",
-            prompt,
-          },
-        ],
-        label: "Ask",
-      }
-    : null;
+  askWith: DatabaseConnection | null,
+  offerBuildApp: boolean
+): RootSection | null => {
+  if (!askWith) {
+    return null;
+  }
+  const ask: RootItem = {
+    connection: askWith,
+    id: ASK_ITEM_ID,
+    kind: "ask",
+    prompt,
+  };
+  const buildApp: RootItem = {
+    connection: askWith,
+    id: BUILD_APP_ITEM_ID,
+    kind: "build-app",
+    prompt,
+  };
+  return {
+    id: "ask",
+    items: offerBuildApp ? [ask, buildApp] : [ask],
+    label: "Ask",
+  };
+};
 
 // The recent row for the answer still in memory: ↵ shows it instead of asking again.
 export const isShownAnswer = (

@@ -49,6 +49,21 @@ bun run --cwd apps/app test
 
 CI runs the same checks, plus coverage (80% of lines) and the Playwright flows.
 
+## Checking ask quality
+
+A change to the ask prompt, the schema formatter or the default model can make answers worse while every test still passes. The ask eval measures it: it asks 65 fixed questions through the real ask pipeline against two seeded SQLite databases (the sample store and a messy product database) and compares each result with the result of a hand-written gold query.
+
+```bash
+bun run --cwd apps/app eval:ask -- --self-test                       # no AI: checks the cases and databases agree
+CONCH_EVAL_API_KEY=… bun run --cwd apps/app eval:ask -- --provider anthropic --model <id>
+```
+
+A real run writes a JSON and a Markdown report to `.factory/evals/ask/`, named after the date, provider and model, with accuracy per database and per tag, timing, and every failed case with both queries. `--db store|messy`, `--only <case id>` and `--out <dir>` narrow it. Compare scores only between runs on the same commit. Cases tagged `needs-notes` cannot be answered from table and column names alone, so a low score there is expected.
+
+The ask context has switches so its effect can be measured: `--notes` sends the messy database's owner notes, `--no-context` turns off comments, value hints and saved-query examples, `--cold-values` samples category values again for every case, and `--verbose` adds each case's full system prompt to the report. The switches are part of the report's file name.
+
+When a user reports a wrong answer, add it as a case in `apps/app/scripts/ask-eval/cases/` first, then fix it. The eval is not part of `bun run test` and never runs in CI with a real model.
+
 ## Changes that need extra care
 
 - **Contracts in `packages/rpc`** (`CardSpec`, `AskEvent`, `Widget`, `Source`, actions, themes) are stored on users' disks. Changing one needs a version bump and an upgrade path for old records.

@@ -38,4 +38,11 @@ describe("createSchemaCache", () => {
     expect(fetchSchema).toHaveBeenCalledTimes(2);
     vi.useRealTimers();
   });
+
+  it("invalidates its dependents with it", () => {
+    const pools = { getPool: vi.fn() } as unknown as ConnectionPoolManager;
+    const dependent = { invalidate: vi.fn() };
+    createSchemaCache(pools, [dependent]).invalidate("c1");
+    expect(dependent.invalidate).toHaveBeenCalledWith("c1");
+  });
 });

@@ -13,6 +13,7 @@ import type {
 import type { ChainableCommander, Redis } from "ioredis";
 
 import { DbError } from "@conch/core";
+import { tlsFailure } from "@conch/core/tls";
 
 import { sampleKeyspace } from "./keyspace-schema.ts";
 import { closeQuietly, openReadClient } from "./scan.ts";
@@ -74,6 +75,10 @@ function parseRedisVersion(info: string): string | null {
 export function mapRedisError(err: unknown): DbError {
   if (err instanceof DbError) {
     return err;
+  }
+  const tls = tlsFailure(err);
+  if (tls) {
+    return tls;
   }
   const e = err as { code?: string; message?: string; name?: string };
   const stringified = String(err);

@@ -17,9 +17,12 @@ import type {
   RedisKeyKind,
   SchemaInfo,
   SchemaItem,
+  SshTunnelOptions,
   TableItem,
   TabularResult,
   TestConnectionResult,
+  TlsMode,
+  TlsOptions,
   ViewItem,
 } from "@conch/core/client";
 import type {
@@ -64,6 +67,7 @@ import type {
   ExportBundleResult,
   ExportDestination,
   ExportScope,
+  FinishOnboardingRequest,
   ImportIssue,
   ImportPlan,
   ImportPreview,
@@ -73,6 +77,7 @@ import type {
   LookupErrorCode,
   LookupEvent,
   LookupHit,
+  LoginItemStatus,
   McpActivity,
   McpAuditEntry,
   McpClientKind,
@@ -101,6 +106,7 @@ import type {
   WatchInterval,
   WatchState,
   WatchStatus,
+  WelcomeTryView,
   ImportThemeResult,
   Theme,
   ThemeDraft,
@@ -124,6 +130,7 @@ import type {
   RedactedHttpEndpoint,
   RedactedMcpServer,
   RedactedSecret,
+  SetLauncherHotkeyResult,
   SetMcpToolReadRequest,
   Source,
   SourceKind,
@@ -209,10 +216,13 @@ export type {
   SchemaItem,
   SqlAssumption,
   SqlAssumptions,
+  SshTunnelOptions,
   TableItem,
   TabularResult,
   TestConnectionResult,
   TimeGrain,
+  TlsMode,
+  TlsOptions,
   RefreshInterval,
   TileSize,
   UpdateChannel,
@@ -223,6 +233,7 @@ export type {
   WatchInterval,
   WatchState,
   WatchStatus,
+  WelcomeTryView,
   Widget,
   WidgetDraft,
   WidgetRunResult,
@@ -340,7 +351,9 @@ const messageHandlers: {
 } = {
   askEvent: new Set(),
   boardChanged: new Set(),
+  launcherDataChanged: new Set(),
   launcherDismiss: new Set(),
+  launcherHotkeyChanged: new Set(),
   launcherNavigate: new Set(),
   launcherShown: new Set(),
   launcherToggle: new Set(),
@@ -378,36 +391,47 @@ const subscribe = <M extends MessageName>(
 // can land before the launcher mounts and subscribes.
 const unheardNavigation: { view: LauncherNavigateView | null } = { view: null };
 
+// Bun's messages and the browser stub's arrive through the same receivers.
+const messageReceivers: { [M in MessageName]: MessageHandler<M> } = {
+  askEvent: (payload) => dispatchMessage("askEvent", payload),
+  boardChanged: (payload) => dispatchMessage("boardChanged", payload),
+  launcherDataChanged: (payload) =>
+    dispatchMessage("launcherDataChanged", payload),
+  launcherDismiss: (payload) => dispatchMessage("launcherDismiss", payload),
+  launcherHotkeyChanged: (payload) =>
+    dispatchMessage("launcherHotkeyChanged", payload),
+  launcherNavigate: (payload) => {
+    if (messageHandlers.launcherNavigate.size === 0) {
+      unheardNavigation.view = payload.view;
+      return;
+    }
+    dispatchMessage("launcherNavigate", payload);
+  },
+  launcherShown: (payload) => dispatchMessage("launcherShown", payload),
+  launcherToggle: (payload) => dispatchMessage("launcherToggle", payload),
+  lookupEvent: (payload) => dispatchMessage("lookupEvent", payload),
+  mcpActivity: (payload) => dispatchMessage("mcpActivity", payload),
+  miniAppChanged: (payload) => dispatchMessage("miniAppChanged", payload),
+  miniAppGenEvent: (payload) => dispatchMessage("miniAppGenEvent", payload),
+  miniAppRefresh: (payload) => dispatchMessage("miniAppRefresh", payload),
+  themeChanged: (payload) => dispatchMessage("themeChanged", payload),
+  updateProgress: (payload) => dispatchMessage("updateProgress", payload),
+  watchesChanged: (payload) => dispatchMessage("watchesChanged", payload),
+  widgetSampled: (payload) => dispatchMessage("widgetSampled", payload),
+};
+
+const deliverMessage = <M extends MessageName>(
+  name: M,
+  payload: RpcMessages[M]
+): void => {
+  messageReceivers[name](payload);
+};
+
 const bunReadyHandlers = new Set<() => void>();
 const bunReadyState = { fired: false };
 
 const definedRpc = Electroview.defineRPC<AppRpcSchema>({
-  handlers: {
-    messages: {
-      askEvent: (payload) => dispatchMessage("askEvent", payload),
-      boardChanged: (payload) => dispatchMessage("boardChanged", payload),
-      launcherDismiss: (payload) => dispatchMessage("launcherDismiss", payload),
-      launcherNavigate: (payload) => {
-        if (messageHandlers.launcherNavigate.size === 0) {
-          unheardNavigation.view = payload.view;
-          return;
-        }
-        dispatchMessage("launcherNavigate", payload);
-      },
-      launcherShown: (payload) => dispatchMessage("launcherShown", payload),
-      launcherToggle: (payload) => dispatchMessage("launcherToggle", payload),
-      lookupEvent: (payload) => dispatchMessage("lookupEvent", payload),
-      mcpActivity: (payload) => dispatchMessage("mcpActivity", payload),
-      miniAppChanged: (payload) => dispatchMessage("miniAppChanged", payload),
-      miniAppGenEvent: (payload) => dispatchMessage("miniAppGenEvent", payload),
-      miniAppRefresh: (payload) => dispatchMessage("miniAppRefresh", payload),
-      themeChanged: (payload) => dispatchMessage("themeChanged", payload),
-      updateProgress: (payload) => dispatchMessage("updateProgress", payload),
-      watchesChanged: (payload) => dispatchMessage("watchesChanged", payload),
-      widgetSampled: (payload) => dispatchMessage("widgetSampled", payload),
-    },
-    requests: {},
-  },
+  handlers: { messages: messageReceivers, requests: {} },
   // Long queries may legitimately run for minutes; the cancel requests are the
   // user-driven recovery path for hung calls, not a transport-level timeout.
   maxRequestTime: Number.POSITIVE_INFINITY,
@@ -435,7 +459,7 @@ const buildRequest = (): NonNullable<
     }
     return electroview.rpc.request;
   }
-  return createBrowserIpcStub(dispatchMessage) as never;
+  return createBrowserIpcStub(deliverMessage) as never;
 };
 
 const request = buildRequest();
@@ -474,6 +498,14 @@ export const onLauncherToggle = (handler: () => void): (() => void) =>
 
 export const onLauncherDismiss = (handler: () => void): (() => void) =>
   subscribe("launcherDismiss", handler);
+
+export const onLauncherDataChanged = (handler: () => void): (() => void) =>
+  subscribe("launcherDataChanged", handler);
+
+export const onLauncherHotkeyChanged = (
+  handler: (accelerator: string) => void
+): (() => void) =>
+  subscribe("launcherHotkeyChanged", ({ accelerator }) => handler(accelerator));
 
 export const onLauncherNavigate = (
   handler: (view: LauncherNavigateView) => void
@@ -556,6 +588,9 @@ function paramsFor(
     host: conn.host,
     password: conn.password,
     port: conn.port,
+    srv: conn.srv ?? null,
+    ssh: conn.ssh ?? null,
+    tls: conn.tls ?? null,
     trustServerCertificate: conn.trustServerCertificate ?? null,
     type: conn.type,
     username: conn.username,
@@ -577,6 +612,12 @@ export const connectToDatabase = (
   callRpc(() =>
     request.connectToDatabase({ connectionId, params: paramsFor(conn) })
   );
+
+export const pickCaCertificate = (): Promise<string | null> =>
+  callRpc(() => request.pickCaCertificate({} as never));
+
+export const pickSshIdentityFile = (): Promise<string | null> =>
+  callRpc(() => request.pickSshIdentityFile({} as never));
 
 export const disconnectFromDatabase = (connectionId: string): Promise<void> =>
   callRpc(() => request.disconnectFromDatabase({ connectionId }));
@@ -651,6 +692,23 @@ export const setActiveConnection = (
 
 export const getLauncherHotkey = (): Promise<string> =>
   callRpc(() => request.getLauncherHotkey({} as never));
+
+export const setLauncherHotkey = (
+  accelerator: string
+): Promise<SetLauncherHotkeyResult> =>
+  callRpc(() => request.setLauncherHotkey({ accelerator }));
+
+export const pauseLauncherHotkey = (paused: boolean): Promise<void> =>
+  callRpc(() => request.pauseLauncherHotkey({ paused }));
+
+export const getLoginItem = (): Promise<LoginItemStatus> =>
+  callRpc(() => request.getLoginItem({} as never));
+
+export const setLoginItem = (enabled: boolean): Promise<LoginItemStatus> =>
+  callRpc(() => request.setLoginItem({ enabled }));
+
+export const openLoginItemSettings = (): Promise<void> =>
+  callRpc(() => request.openLoginItemSettings({} as never));
 export const getAppVersion = (): Promise<string> =>
   callRpc(() => request.getAppVersion({} as never));
 
@@ -718,6 +776,17 @@ export const setClipboardLookups = async (
   enabled: boolean
 ): Promise<boolean> => {
   const setting = await callRpc(() => request.setClipboardLookups({ enabled }));
+  return setting.enabled;
+};
+
+export type ExperimentalSetting =
+  RpcSchema["requests"]["getExperimental"]["response"];
+
+export const getExperimental = (): Promise<ExperimentalSetting> =>
+  callRpc(() => request.getExperimental({} as never));
+
+export const setExperimental = async (enabled: boolean): Promise<boolean> => {
+  const setting = await callRpc(() => request.setExperimental({ enabled }));
   return setting.enabled;
 };
 
@@ -797,6 +866,13 @@ export const addBoardTile = (
 
 export const openBoard = (boardId: string): Promise<void> =>
   callRpc(() => request.openBoard({ boardId }));
+
+export const openWelcome = (): Promise<void> =>
+  callRpc(() => request.openWelcome({} as never));
+
+export const finishOnboarding = (
+  finish: FinishOnboardingRequest
+): Promise<void> => callRpc(() => request.finishOnboarding(finish));
 
 export const toggleLauncher = (fromWindowKey: string | null): Promise<void> =>
   callRpc(() => request.toggleLauncher({ fromWindowKey }));

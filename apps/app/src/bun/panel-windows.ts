@@ -9,10 +9,11 @@ import type { PanelRef } from "./panel-ref.ts";
 import type { AppRpc } from "./rpc.ts";
 
 import { parseBoardFrames, restoredBoardFrame } from "./board-frames.ts";
-import { workAreaForPoint } from "./launcher-geometry.ts";
+import { centeredFrame, workAreaForPoint } from "./launcher-geometry.ts";
 import { panelUrl, windowKey } from "./panel-ref.ts";
 
 const SAVE_FRAMES_AFTER_MS = 600;
+export const WELCOME_WINDOW_SIZE = { height: 560, width: 640 } as const;
 
 interface OpenPanel {
   window: BrowserWindow;
@@ -24,6 +25,7 @@ interface PanelWindowsDeps {
   createRpc(ref: PanelRef): AppRpc;
   now(): number;
   releaseRpc(rpc: AppRpc): void;
+  onClosed(ref: PanelRef): void;
 }
 
 const cursorWorkArea = () => {
@@ -43,11 +45,16 @@ const readFrames = async (): Promise<BoardFrames> => {
   }
 };
 
+// The welcome window is a fixed-size sheet: always centered, never resized,
+// so it keeps no frame of its own.
+const remembersFrame = (ref: PanelRef): boolean => ref.kind !== "welcome";
+
 export const createPanelWindows = ({
   baseUrl,
   createRpc,
   releaseRpc,
   now,
+  onClosed,
 }: PanelWindowsDeps) => {
   const open = new Map<string, OpenPanel>();
   let focusedKey: string | null = null;
@@ -97,8 +104,11 @@ export const createPanelWindows = ({
     const { areas, current } = cursorWorkArea();
     const rpc = createRpc(ref);
     const window = new BrowserWindow({
-      frame: restoredBoardFrame(frames[key], areas, current),
+      frame: remembersFrame(ref)
+        ? restoredBoardFrame(frames[key], areas, current)
+        : centeredFrame(current, WELCOME_WINDOW_SIZE),
       rpc,
+      styleMask: remembersFrame(ref) ? {} : { Resizable: false },
       title,
       titleBarStyle: "hiddenInset",
       url: panelUrl(baseUrl, ref),
@@ -113,8 +123,10 @@ export const createPanelWindows = ({
         focusedKey = null;
       }
     });
-    window.on("move", () => rememberFrame(key, window));
-    window.on("resize", () => rememberFrame(key, window));
+    if (remembersFrame(ref)) {
+      window.on("move", () => rememberFrame(key, window));
+      window.on("resize", () => rememberFrame(key, window));
+    }
     window.on("close", () => {
       open.delete(key);
       blurredAt.delete(key);
@@ -122,6 +134,7 @@ export const createPanelWindows = ({
       if (focusedKey === key) {
         focusedKey = null;
       }
+      onClosed(ref);
     });
     window.activate();
   };

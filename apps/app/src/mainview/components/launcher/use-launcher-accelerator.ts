@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import { getLauncherHotkey } from "@/lib/ipc";
+import { getLauncherHotkey, onLauncherHotkeyChanged } from "@/lib/ipc";
 
 // null until known; a failed read leaves the in-panel hotkey off rather than
 // guessing at the configured chord.
@@ -20,8 +20,14 @@ export const useLauncherAccelerator = (): string | null => {
       }
     };
     load();
+    const unsubscribe = onLauncherHotkeyChanged((value) => {
+      // A change that lands before the first read is newer than it.
+      cancelled = true;
+      setAccelerator(value);
+    });
     return () => {
       cancelled = true;
+      unsubscribe();
     };
   }, []);
 
