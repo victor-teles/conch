@@ -28,6 +28,10 @@ import {
   getDatabasePlaceholder,
 } from "./lib";
 import { ServerFields } from "./server-fields";
+import { SshSection } from "./ssh-section";
+import { offersSsh } from "./ssh-state";
+import { TlsField } from "./tls-field";
+import { TLS_ENGINES } from "./tls-state";
 import { useConnectionForm } from "./use-connection-form";
 
 interface ConnectionFormProps {
@@ -42,23 +46,29 @@ export const ConnectionForm = ({
   draft,
 }: ConnectionFormProps) => {
   const {
+    aiContextHandlers,
     aiContextOpen,
     appearanceOpen,
     form,
     formError,
     handleColorSelect,
-    handleCustomPiiPatternsChange,
     handleEmojiSelect,
     handleEnvChange,
-    handlePiiRedactionChange,
+    handlePickCaCert,
+    handlePickIdentityFile,
+    handleSrvChange,
     handleSubmit,
     handleTestConnection,
+    handleTlsModeChange,
     handleTrustCertChange,
     handleTypeChange,
     hasHost,
     hasUsername,
+    hostHandlers,
     setAiContextOpen,
     setAppearanceOpen,
+    setSshOpen,
+    sshOpen,
     testStatus,
     updateField,
   } = useConnectionForm(connection, onSuccess, draft);
@@ -123,16 +133,23 @@ export const ConnectionForm = ({
       )}
 
       <ServerFields
-        authSource={form.authSource}
+        form={form}
         hasHost={hasHost}
         hasUsername={hasUsername}
-        host={form.host}
-        password={form.password}
-        port={form.port}
-        type={form.type}
+        hostHandlers={hostHandlers}
+        onSrvChange={handleSrvChange}
         updateField={updateField}
-        username={form.username}
       />
+
+      {TLS_ENGINES.has(form.type) && (
+        <TlsField
+          caCertPath={form.caCertPath}
+          choices={form.type === "mongodb" && form.srv ? "encrypted" : "all"}
+          mode={form.tlsMode}
+          onModeChange={handleTlsModeChange}
+          onPickCaCert={handlePickCaCert}
+        />
+      )}
 
       {form.type === "mssql" && (
         <div className="grid gap-1.5">
@@ -169,6 +186,16 @@ export const ConnectionForm = ({
         )}
       </div>
 
+      {offersSsh(form) && (
+        <SshSection
+          form={form}
+          onFieldChange={updateField}
+          onOpenChange={setSshOpen}
+          onPickIdentityFile={handlePickIdentityFile}
+          open={sshOpen}
+        />
+      )}
+
       <AppearanceSection
         color={form.color}
         defaultEmoji={EMOJI_BY_TYPE[form.type]}
@@ -180,13 +207,10 @@ export const ConnectionForm = ({
       />
 
       <AiContextSection
-        customPiiPatterns={form.customPiiPatterns}
-        environment={form.environment}
-        onCustomPiiPatternsChange={handleCustomPiiPatternsChange}
+        form={form}
+        handlers={aiContextHandlers}
         onOpenChange={setAiContextOpen}
-        onPiiRedactionChange={handlePiiRedactionChange}
         open={aiContextOpen}
-        piiRedaction={form.piiRedaction}
       />
 
       <div className="flex items-center gap-2">

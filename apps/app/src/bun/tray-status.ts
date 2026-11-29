@@ -10,6 +10,7 @@ export const TRAY_ACTIONS = {
   settings: "launcher:settings",
   update: "launcher:update",
   watches: "watch:list",
+  welcome: "launcher:welcome",
 } as const;
 
 export const MAX_TITLE_LENGTH = 10;
@@ -102,6 +103,7 @@ const watchingLabel = ({ watching, paused }: TrayStatus): string => {
 const BASE_MENU: MenuItemConfig[] = [
   { action: TRAY_ACTIONS.open, label: "Open Launcher", type: "normal" },
   { action: TRAY_ACTIONS.settings, label: "Settings…", type: "normal" },
+  { action: TRAY_ACTIONS.welcome, label: "Set Up Conch…", type: "normal" },
   { type: "separator" },
   { action: TRAY_ACTIONS.quit, label: "Quit Conch", type: "normal" },
 ];
@@ -162,6 +164,7 @@ export type TrayAction =
   | { kind: "quit" }
   | { kind: "update" }
   | { kind: "watches" }
+  | { kind: "welcome" }
   | { kind: "open-watched"; watchId: string; widgetId: string };
 
 const Target = z.object({
@@ -194,6 +197,9 @@ export const trayActionOf = (event: unknown): TrayAction | null => {
     }
     case TRAY_ACTIONS.watches: {
       return { kind: "watches" };
+    }
+    case TRAY_ACTIONS.welcome: {
+      return { kind: "welcome" };
     }
     case TRAY_ACTIONS.openWatched: {
       const target = Target.safeParse(data);

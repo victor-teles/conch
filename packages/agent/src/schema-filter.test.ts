@@ -3,7 +3,7 @@ import type { SchemaInfo, TableItem } from "@conch/core";
 import { describe, expect, it } from "vitest";
 
 import { selectRelevantSchema } from "./schema-filter.ts";
-import { largeSchema, table } from "./test-fixtures.ts";
+import { column, largeSchema, table } from "./test-fixtures.ts";
 
 const names = (schema: SchemaInfo): string[] =>
   schema.schemas.flatMap((item) => item.tables.map((t: TableItem) => t.name));
@@ -36,5 +36,44 @@ describe("selectRelevantSchema", () => {
     const kept = names(selectRelevantSchema(schema, "?").schema);
     expect(kept).toContain("zz_huge");
     expect(kept).toHaveLength(40);
+  });
+
+  it("scores comments like column names", () => {
+    const invoices = {
+      ...table("inv_x9", [], null, [
+        column("id"),
+        { ...column("amt"), comment: "billed revenue in cents" },
+      ]),
+    };
+    const kept = names(
+      selectRelevantSchema(largeSchema(200, [invoices]), "billed revenue")
+        .schema
+    );
+    expect(kept).toContain("inv_x9");
+  });
+
+  it("boosts tables the owner's notes name", () => {
+    const schema = largeSchema(200, [table("tbl_ord_v2")]);
+    const question = "how many?";
+    expect(names(selectRelevantSchema(schema, question).schema)).not.toContain(
+      "tbl_ord_v2"
+    );
+    const kept = names(
+      selectRelevantSchema(schema, question, {
+        notes: "tbl_ord_v2 is the source of truth for orders.",
+      }).schema
+    );
+    expect(kept).toContain("tbl_ord_v2");
+  });
+
+  it("always keeps the tables a chosen example uses", () => {
+    const schema = largeSchema(200, [table("zz_ledger")]);
+    const kept = names(
+      selectRelevantSchema(schema, "revenue by region", {
+        exampleSql: ["SELECT sum(amount) FROM public.zz_ledger"],
+      }).schema
+    );
+    expect(kept).toContain("zz_ledger");
+    expect(kept).toContain("revenue_events");
   });
 });

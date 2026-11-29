@@ -5,11 +5,14 @@ import type { LanguageModel, ModelMessage } from "ai";
 import { redactPii } from "@conch/core/client";
 import { chainPrompt } from "@conch/rpc";
 
+import type { AskExample } from "./examples.ts";
 import type { QueryEngine } from "./query-engine.ts";
 import type { RunOutcome } from "./run-query.ts";
 import type { RedactOptions } from "./schema-prompt.ts";
+import type { ColumnRef, ValueHints } from "./value-candidates.ts";
 
 import { classifyAIError } from "./ai-errors.ts";
+import { askSystemPrompt } from "./ask-context.ts";
 import { modelText } from "./model-text.ts";
 import { presentCard } from "./present.ts";
 import { refineMessages, relevanceText } from "./refine.ts";
@@ -21,7 +24,6 @@ import {
   runToCompletion,
   throwIfAborted,
 } from "./run-query.ts";
-import { selectRelevantSchema } from "./schema-filter.ts";
 import { coalesceText, createFenceStripper } from "./sql-stream.ts";
 
 export const ASK_MAX_ROWS = 2000;
@@ -39,6 +41,12 @@ export interface AskPorts {
   connectionLabel: string;
   redact: RedactOptions;
   now(): Date;
+  notes?: string;
+  loadValueHints?(
+    columns: readonly ColumnRef[],
+    signal: AbortSignal
+  ): Promise<ValueHints>;
+  loadExamples?(): Promise<readonly AskExample[]>;
 }
 
 const AI_ERROR_CODES = {
@@ -110,40 +118,29 @@ const redactFor = (ports: AskPorts, text: string): string =>
     ? redactPii(text, { customPatterns: ports.redact.customPatterns }).text
     : text;
 
-async function* loadSchemaText(
+async function* loadSystemPrompt(
   relevance: string,
-  ports: AskPorts
+  ports: AskPorts,
+  signal: AbortSignal
 ): AsyncGenerator<AskEvent, string> {
   yield {
     detail: `Reading the ${ports.connectionLabel} schema`,
     phase: "schema",
     type: "phase",
   };
-  const { schema, omittedTables } = selectRelevantSchema(
-    await ports.loadSchema(),
-    relevance
-  );
-  return ports.engine.formatSchema(schema, {
-    omittedTables,
-    redact: ports.redact,
-  });
+  return await askSystemPrompt(ports, relevance, signal);
 }
 
 async function* writeAndRunSql(
   messages: ModelMessage[],
   ports: AskPorts,
-  schemaText: string,
+  system: string,
   signal: AbortSignal
 ): AsyncGenerator<
   AskEvent,
   { sql: string; outcome: RunOutcome & { ok: true } }
 > {
   const { engine } = ports;
-  const system = engine.systemPrompt({
-    connectionLabel: ports.connectionLabel,
-    schemaText,
-    today: ports.now(),
-  });
   yield { detail: engine.writingDetail, phase: "sql", type: "phase" };
   for (let attempt = 0; ; attempt += 1) {
     const sql = yield* streamSql(ports, system, messages, signal);
@@ -207,12 +204,12 @@ async function* pipeline(
   ports: AskPorts,
   signal: AbortSignal
 ): AsyncGenerator<AskEvent> {
-  const schemaText = yield* loadSchemaText(turn.relevance, ports);
+  const system = yield* loadSystemPrompt(turn.relevance, ports, signal);
   throwIfAborted(signal);
   const { sql, outcome } = yield* writeAndRunSql(
     turn.messages,
     ports,
-    schemaText,
+    system,
     signal
   );
   const { result } = outcome;

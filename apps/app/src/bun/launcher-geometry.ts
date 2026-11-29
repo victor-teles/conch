@@ -46,6 +46,16 @@ export const heightRoom = (workArea: Rect): number =>
     )
   );
 
+export const centeredFrame = (
+  workArea: Rect,
+  size: { width: number; height: number }
+): Rect => ({
+  height: size.height,
+  width: size.width,
+  x: Math.round(workArea.x + (workArea.width - size.width) / 2),
+  y: Math.round(workArea.y + (workArea.height - size.height) / 2),
+});
+
 export const launcherFrame = (workArea: Rect, height: number): Rect => ({
   height: Math.min(clampLauncherHeight(height), heightRoom(workArea)),
   width: LAUNCHER_WINDOW_WIDTH,

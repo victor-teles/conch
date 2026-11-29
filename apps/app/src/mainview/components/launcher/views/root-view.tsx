@@ -28,6 +28,7 @@ import { useAlerts } from "@/components/watches/use-alerts";
 import { PILL_POPOVER_SPACE } from "@/components/widgets/arguments/pill-popover";
 import { WidgetArgumentsRow } from "@/components/widgets/arguments/widget-arguments-row";
 import { useWidgets } from "@/components/widgets/widgets-provider";
+import { openWelcome, sendFeedback } from "@/lib/ipc";
 
 import type { RootItem } from "./root-items";
 import type { CatalogNavigation } from "./use-catalog-menu";
@@ -38,7 +39,7 @@ import { ROOT_LIST_ID } from "./root-list";
 import { RootMenusLayer } from "./root-menus-layer";
 import { RootStatus } from "./root-status";
 import { useConnectionToken } from "./use-connection-token";
-import { useFeedback } from "./use-feedback";
+import { useHandOff } from "./use-hand-off";
 import { useRootArguments } from "./use-root-arguments";
 import { footerFor, useRootKeyboard } from "./use-root-keyboard";
 import { useRootMenus } from "./use-root-menus";
@@ -138,16 +139,19 @@ export function RootView({
     [inputRef, onQueryChange]
   );
   const sample = useSampleDatabase();
-  const feedback = useFeedback(navigate.dismiss);
+  const handOff = useHandOff(navigate.dismiss);
+  const { run: runHandOff } = handOff;
   const commandNavigation = useMemo(
     () => ({
       ...navigate,
       addSample: sample.add,
       exportAll: () => exportScope({ kind: "all" }),
-      sendFeedback: feedback.send,
+      openWelcome: () => runHandOff(openWelcome, "Setup didn't open."),
+      sendFeedback: () =>
+        runHandOff(sendFeedback, "The feedback page didn't open."),
       startMode,
     }),
-    [exportScope, feedback.send, navigate, sample.add, startMode]
+    [exportScope, navigate, runHandOff, sample.add, startMode]
   );
   const linkAsk = useLinkAsk(link.staged, query);
   const view = useRootSections({
@@ -391,7 +395,7 @@ export function RootView({
         status={
           <RootStatus
             notice={
-              menus.notice ?? linkNotice ?? sample.notice ?? feedback.notice
+              menus.notice ?? linkNotice ?? sample.notice ?? handOff.notice
             }
             onReveal={handleReveal}
             outcome={exportOutcome}

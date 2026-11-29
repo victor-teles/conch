@@ -101,7 +101,27 @@ export type LauncherNavigateView =
   | { kind: "notice"; message: string }
   | { kind: "mini-app-action"; request: MiniAppActionRequest };
 
+export type WelcomeTryView = Extract<
+  LauncherNavigateView,
+  "root" | { kind: "ask-draft" }
+>;
+
+export interface FinishOnboardingRequest {
+  outcome: "finished" | "skipped";
+  tryView: WelcomeTryView | null;
+}
+
 export const DEFAULT_LAUNCHER_HOTKEY = "Option+Shift+Space";
+
+export type SetLauncherHotkeyResult =
+  | { ok: true; accelerator: string }
+  | { ok: false; message: string };
+
+export type LoginItemStatus =
+  | "enabled"
+  | "disabled"
+  | "requires-approval"
+  | "unavailable";
 export const SAMPLE_CONNECTION_ID = "sample-store";
 
 export const DEFAULT_CLIPBOARD_LOOKUPS = false;
@@ -124,6 +144,14 @@ export interface RpcSchema {
     connectToDatabase: {
       params: { connectionId: string; params: ConnectionParams };
       response: void;
+    };
+    pickCaCertificate: {
+      params: Record<string, never>;
+      response: string | null;
+    };
+    pickSshIdentityFile: {
+      params: Record<string, never>;
+      response: string | null;
     };
     disconnectFromDatabase: {
       params: { connectionId: string };
@@ -173,6 +201,18 @@ export interface RpcSchema {
       response: void;
     };
     getLauncherHotkey: { params: Record<string, never>; response: string };
+    setLauncherHotkey: {
+      params: { accelerator: string };
+      response: SetLauncherHotkeyResult;
+    };
+    // While a recorder listens, the current hotkey must not fire.
+    pauseLauncherHotkey: { params: { paused: boolean }; response: void };
+    getLoginItem: { params: Record<string, never>; response: LoginItemStatus };
+    setLoginItem: {
+      params: { enabled: boolean };
+      response: LoginItemStatus;
+    };
+    openLoginItemSettings: { params: Record<string, never>; response: void };
     getAppVersion: { params: Record<string, never>; response: string };
     appendHistory: { params: { entry: HistoryEntry }; response: void };
     getHistory: {
@@ -206,6 +246,8 @@ export interface RpcSchema {
     };
 
     sendFeedback: { params: Record<string, never>; response: void };
+    openWelcome: { params: Record<string, never>; response: void };
+    finishOnboarding: { params: FinishOnboardingRequest; response: void };
 
     getUpdateChannel: {
       params: Record<string, never>;
@@ -256,6 +298,14 @@ export interface RpcSchema {
       response: { enabled: boolean };
     };
     setClipboardLookups: {
+      params: { enabled: boolean };
+      response: { enabled: boolean };
+    };
+    getExperimental: {
+      params: Record<string, never>;
+      response: { enabled: boolean; hasActivity: boolean };
+    };
+    setExperimental: {
       params: { enabled: boolean };
       response: { enabled: boolean };
     };
@@ -428,6 +478,9 @@ export interface RpcSchema {
     launcherToggle: Record<string, never>;
     launcherDismiss: Record<string, never>;
     launcherNavigate: { view: LauncherNavigateView };
+    // Another window changed connections, widgets or AI settings.
+    launcherDataChanged: Record<string, never>;
+    launcherHotkeyChanged: { accelerator: string };
     updateProgress: { percent: number; downloaded: number; total: number };
     askEvent: AskEventMessage;
     lookupEvent: LookupEventMessage;

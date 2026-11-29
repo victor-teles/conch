@@ -117,3 +117,5 @@ export const useAiSettingsForm = () => {
     [clearKey, dirty, edit, retry, save, setProvider, state, test]
   );
 };
+
+export type AiSettingsFormModel = ReturnType<typeof useAiSettingsForm>;

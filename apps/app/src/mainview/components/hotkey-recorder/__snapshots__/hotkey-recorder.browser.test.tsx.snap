@@ -1,0 +1,148 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`hotkeyRecorder > keeps the old keys and shows why when bun refuses 1`] = `
+<div>
+  <div>
+    <div
+      class="flex flex-col gap-1.5 items-end"
+    >
+      <button
+        aria-label="Hotkey ⌥ ⇧ Space. Press to change it."
+        aria-pressed="false"
+        class="flex items-center justify-center hover:bg-row-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-60 min-h-8 rounded-[8px] px-1.5"
+        tabindex="0"
+        type="button"
+      >
+        <kbd
+          aria-label="⌥ ⇧ Space"
+          class="inline-flex items-center gap-0.5"
+          data-slot="kbd-group"
+        >
+          <kbd
+            class="pointer-events-none inline-flex h-5 min-w-5 items-center justify-center rounded-[5px] bg-kbd px-1 font-sans type-micro text-panel-muted select-none [&_svg:not([class*='size-'])]:size-3"
+            data-slot="kbd"
+          >
+            ⌥
+          </kbd>
+          <kbd
+            class="pointer-events-none inline-flex h-5 min-w-5 items-center justify-center rounded-[5px] bg-kbd px-1 font-sans type-micro text-panel-muted select-none [&_svg:not([class*='size-'])]:size-3"
+            data-slot="kbd"
+          >
+            ⇧
+          </kbd>
+          <kbd
+            class="pointer-events-none inline-flex h-5 min-w-5 items-center justify-center rounded-[5px] bg-kbd px-1 font-sans type-micro text-panel-muted select-none [&_svg:not([class*='size-'])]:size-3"
+            data-slot="kbd"
+          >
+            Space
+          </kbd>
+        </kbd>
+      </button>
+      <div
+        class="empty:hidden"
+      >
+        <span
+          class="type-meta text-danger-ink"
+          role="alert"
+        >
+          That shortcut belongs to Spotlight. Choose another.
+        </span>
+      </div>
+    </div>
+    <button
+      type="button"
+    >
+      Elsewhere
+    </button>
+  </div>
+</div>
+`;
+
+exports[`hotkeyRecorder > shows the current keys and starts recording on click 1`] = `
+<div>
+  <div>
+    <div
+      class="flex flex-col gap-1.5 items-end"
+    >
+      <button
+        aria-label="Hotkey ⌥ ⇧ Space. Press to change it."
+        aria-pressed="false"
+        class="flex items-center justify-center hover:bg-row-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-60 min-h-8 rounded-[8px] px-1.5"
+        tabindex="0"
+        type="button"
+      >
+        <kbd
+          aria-label="⌥ ⇧ Space"
+          class="inline-flex items-center gap-0.5"
+          data-slot="kbd-group"
+        >
+          <kbd
+            class="pointer-events-none inline-flex h-5 min-w-5 items-center justify-center rounded-[5px] bg-kbd px-1 font-sans type-micro text-panel-muted select-none [&_svg:not([class*='size-'])]:size-3"
+            data-slot="kbd"
+          >
+            ⌥
+          </kbd>
+          <kbd
+            class="pointer-events-none inline-flex h-5 min-w-5 items-center justify-center rounded-[5px] bg-kbd px-1 font-sans type-micro text-panel-muted select-none [&_svg:not([class*='size-'])]:size-3"
+            data-slot="kbd"
+          >
+            ⇧
+          </kbd>
+          <kbd
+            class="pointer-events-none inline-flex h-5 min-w-5 items-center justify-center rounded-[5px] bg-kbd px-1 font-sans type-micro text-panel-muted select-none [&_svg:not([class*='size-'])]:size-3"
+            data-slot="kbd"
+          >
+            Space
+          </kbd>
+        </kbd>
+      </button>
+      <div
+        class="empty:hidden"
+      />
+    </div>
+    <button
+      type="button"
+    >
+      Elsewhere
+    </button>
+  </div>
+</div>
+`;
+
+exports[`hotkeyRecorder > shows the current keys and starts recording on click 2`] = `
+<div>
+  <div>
+    <div
+      class="flex flex-col gap-1.5 items-end"
+    >
+      <button
+        aria-label="Press the keys you want. Esc cancels."
+        aria-pressed="true"
+        class="flex items-center justify-center hover:bg-row-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-60 min-h-8 rounded-[8px] px-1.5 bg-row-hover ring-2 ring-ring"
+        tabindex="0"
+        type="button"
+      >
+        <span
+          class="px-2 text-panel-muted type-meta"
+        >
+          Press the keys you want
+        </span>
+      </button>
+      <div
+        class="empty:hidden"
+      >
+        <span
+          class="type-meta text-panel-muted"
+        >
+          Esc cancels.
+        </span>
+      </div>
+    </div>
+    <button
+      type="button"
+    >
+      Elsewhere
+    </button>
+  </div>
+</div>
+`;

@@ -55,7 +55,7 @@ function Harness({ navigate }: { navigate: RootNavigation }) {
 
 const analytics = makeConnection({ id: "analytics", name: "analytics" });
 
-const setup = (apps = [deskApp()]) => {
+const setup = (apps = [deskApp()], experimental = true) => {
   const ipc = {
     deleteMiniApp: vi.fn(),
     duplicateMiniApp: vi.fn(() => deskApp({ id: "app-copy" })),
@@ -75,6 +75,7 @@ const setup = (apps = [deskApp()]) => {
         model: null,
         provider: "anthropic",
       }),
+      getExperimental: () => ({ enabled: experimental, hasActivity: false }),
       listMiniApps: () => apps,
     },
   });
@@ -143,6 +144,35 @@ describe("root view apps", () => {
     await expect
       .element(screen.getByText("Describe a tool and press ↵ on Build an app"))
       .toBeVisible();
+  });
+
+  it("asks without Build an app while experimental features are off", async () => {
+    const { screen } = setup([], false);
+    const input = screen.getByRole("combobox", { name: "Search commands" });
+    await input.fill("refund desk");
+    await expect
+      .element(screen.getByRole("option", { name: /Ask analytics/u }))
+      .toBeVisible();
+    expect(
+      screen.getByRole("option", { name: /Build an app/u }).query()
+    ).toBeNull();
+
+    await input.fill("app");
+    await expect
+      .element(screen.getByRole("option", { name: /Ask analytics/u }))
+      .toBeVisible();
+    expect(screen.getByText(/press ↵ on Build an app/u).query()).toBeNull();
+    expect(screen.getByRole("option", { name: /New App/u }).query()).toBeNull();
+  });
+
+  it("keeps saved apps on the root while experimental features are off", async () => {
+    const { navigate, screen } = setup([deskApp()], false);
+    await expect
+      .element(screen.getByRole("option", { name: /Refund desk/u }))
+      .toBeVisible();
+    await selectRow(screen, appItemId("app-desk"));
+    await userEvent.keyboard("{Enter}");
+    expect(navigate.openApp).toHaveBeenCalledWith("app-desk");
   });
 
   it("leads the app menu with Open and runs Rename on ⌘↵", async () => {

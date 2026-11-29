@@ -23,6 +23,7 @@ export const createActionStore = <T extends ActionRecord>(
   const store = createRecordStore(actionsPath, parse);
   return {
     get: store.get,
+    list: store.list,
     async listForWidget(widgetId: string): Promise<T[]> {
       const actions = await store.list();
       return actions.filter((action) => action.widgetId === widgetId);

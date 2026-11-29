@@ -1,7 +1,9 @@
 import { useCallback, useMemo } from "react";
 
+import type { ActionAuthoring } from "@/components/widgets/widget-actions";
 import type { ActionContext, TabularResult } from "@/lib/ipc";
 
+import { useExperimental } from "@/components/experimental/experimental-provider";
 import { copyText } from "@/lib/clipboard";
 
 import type { ActionMenuEntry, BuiltinRowAction } from "./action-menu-items";
@@ -55,6 +57,9 @@ export const useWidgetRunActions = ({
   openMenu,
 }: WidgetRunActionsOptions) => {
   const { listed, refresh } = useListedActions(widgetId);
+  const experimental = useExperimental();
+  const authoring: ActionAuthoring =
+    experimental.enabled || listed.length > 0 ? "offered" : "hidden";
   const actionRun = useActionRun(announce);
   const columns = useMemo(() => columnsOf(result), [result]);
   const { select, selected } = rows;
@@ -102,5 +107,12 @@ export const useWidgetRunActions = ({
     [announce, columns, context, result, selected, start]
   );
 
-  return { actionRun, entries, refresh, rowTarget, runEntry };
+  return {
+    actionRun,
+    authoring,
+    entries,
+    refresh,
+    rowTarget,
+    runEntry,
+  };
 };

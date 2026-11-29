@@ -11,6 +11,7 @@ import type {
 import type { Collection, MongoClient } from "mongodb";
 
 import { DbError } from "@conch/core";
+import { tlsFailure } from "@conch/core/tls";
 
 import {
   SAMPLE_SIZE,
@@ -95,6 +96,10 @@ const mapConcurrent = async <T, R>(
 export function mapMongoError(err: unknown): DbError {
   if (err instanceof DbError) {
     return err;
+  }
+  const tls = tlsFailure(err);
+  if (tls) {
+    return tls;
   }
   const e = err as {
     code?: number | string;

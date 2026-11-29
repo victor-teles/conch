@@ -7,9 +7,12 @@ import { userEvent } from "vitest/browser";
 import type { CommandHandlers } from "@/test/ipc-mock";
 
 import { AppProviders } from "@/components/app-providers";
+import { ExperimentalProvider } from "@/components/experimental/experimental-provider";
 import { ConnectionsProvider } from "@/components/launcher/connections/connections-provider";
+import { SourcesProvider } from "@/components/sources/sources-provider";
 import { initTheme } from "@/lib/theme/theme-store";
 import { mockLauncherIpc } from "@/test/launcher-ipc";
+import { makeServer } from "@/test/source-fixtures";
 
 import { SettingsView } from "./settings-view";
 
@@ -242,7 +245,9 @@ describe("settings view — launcher", () => {
 
   it("shows the configured hotkey", async () => {
     const screen = renderSettings({ getLauncherHotkey: () => "Control+Space" });
-    await expect.element(screen.getByLabelText("⌃ Space")).toBeVisible();
+    await expect
+      .element(screen.getByLabelText("⌃ Space", { exact: true }))
+      .toBeVisible();
   });
 
   it("reports a hotkey read failure and retries", async () => {
@@ -259,7 +264,9 @@ describe("settings view — launcher", () => {
       .toBeVisible();
     await expect.element(aiForm(screen)).toBeVisible();
     await screen.getByRole("button", { name: "Retry" }).click();
-    await expect.element(screen.getByLabelText("⌥ ⇧ Space")).toBeVisible();
+    await expect
+      .element(screen.getByLabelText("⌥ ⇧ Space", { exact: true }))
+      .toBeVisible();
   });
 
   it("switches appearance with clicks and arrow keys", async () => {
@@ -426,5 +433,115 @@ describe("settings view — agents", () => {
     await expect.element(open).toHaveTextContent("Off");
     await open.click();
     expect(onOpenAgents).toHaveBeenCalledOnce();
+  });
+});
+
+const toggle = (screen: Screen) =>
+  screen.getByRole("checkbox", { name: "Apps, write actions and sources" });
+
+describe("settings view — experimental", () => {
+  beforeEach(resetMotion);
+
+  const renderGated = (handlers: CommandHandlers) => {
+    mockLauncherIpc({ handlers });
+    return render(
+      <AppProviders>
+        <ExperimentalProvider>
+          <ConnectionsProvider>
+            <SourcesProvider>
+              <SettingsView
+                onBack={vi.fn()}
+                onOpenActivity={vi.fn()}
+                onOpenAgents={vi.fn()}
+                onOpenSource={vi.fn()}
+                onOpenThemes={vi.fn()}
+                onOpenWatches={vi.fn()}
+              />
+            </SourcesProvider>
+          </ConnectionsProvider>
+        </ExperimentalProvider>
+      </AppProviders>
+    );
+  };
+
+  it("hides Actions and Sources until the switch is on", async () => {
+    const setExperimental = vi.fn((payload: Record<string, unknown>) => ({
+      enabled: payload.enabled,
+    }));
+    const screen = renderGated({
+      getExperimental: () => ({ enabled: false, hasActivity: false }),
+      setExperimental,
+    });
+
+    await expect.element(toggle(screen)).not.toBeChecked();
+    await expect
+      .element(screen.getByText(/Small tools you describe/))
+      .toBeVisible();
+    expect(screen.getByRole("region", { name: "Actions" }).query()).toBeNull();
+    expect(screen.getByRole("region", { name: "Sources" }).query()).toBeNull();
+    const groups = screen
+      .getByRole("heading", { level: 2 })
+      .elements()
+      .map((heading) => heading.textContent);
+    expect(groups.slice(-3)).toStrictEqual(["Agents", "Experimental", "About"]);
+
+    await toggle(screen).click();
+
+    expect(setExperimental).toHaveBeenCalledWith({ enabled: true });
+    await expect.element(toggle(screen)).toBeChecked();
+    await expect
+      .element(screen.getByRole("region", { name: "Actions" }))
+      .toBeVisible();
+    await expect
+      .element(screen.getByRole("region", { name: "Sources" }))
+      .toBeVisible();
+  });
+
+  it("keeps Activity and saved sources reachable with the switch off", async () => {
+    const screen = renderGated({
+      getExperimental: () => ({ enabled: false, hasActivity: true }),
+      listMcpServers: () => [makeServer()],
+    });
+
+    await expect
+      .element(screen.getByRole("region", { name: "Actions" }))
+      .toBeVisible();
+    await expect
+      .element(screen.getByRole("region", { name: "Sources" }))
+      .toBeVisible();
+  });
+
+  it("puts the switch back and says so when saving fails", async () => {
+    const screen = renderGated({
+      getExperimental: () => ({ enabled: true, hasActivity: false }),
+      setExperimental: () => {
+        throw new Error("Disk is full.");
+      },
+    });
+
+    await toggle(screen).click();
+
+    await expect.element(screen.getByText("Disk is full.")).toBeVisible();
+    await expect.element(toggle(screen)).toBeChecked();
+    await expect
+      .element(screen.getByRole("region", { name: "Sources" }))
+      .toBeVisible();
+  });
+
+  it("offers a retry when the switch can't be read", async () => {
+    const read = vi
+      .fn()
+      .mockImplementationOnce(() => {
+        throw new Error("Settings could not be read.");
+      })
+      .mockReturnValue({ enabled: false, hasActivity: false });
+    const screen = renderGated({ getExperimental: () => read() });
+
+    const region = screen.getByRole("region", { name: "Experimental" });
+    await expect
+      .element(region.getByRole("alert"))
+      .toHaveTextContent("Settings could not be read.");
+    await region.getByRole("button", { name: "Retry" }).click();
+    await expect.element(toggle(screen)).toBeVisible();
   });
 });

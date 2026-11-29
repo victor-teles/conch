@@ -16,6 +16,7 @@ import {
   deleteWidget,
   listRecentAsks,
   listWidgets,
+  onLauncherDataChanged,
   saveWidget,
 } from "@/lib/ipc";
 
@@ -62,6 +63,8 @@ export function WidgetsProvider({ children }: WidgetsProviderProps) {
   useEffect(() => {
     refresh();
   }, [refresh]);
+
+  useEffect(() => onLauncherDataChanged(refresh), [refresh]);
 
   const save = useCallback(async (draft: WidgetDraft) => {
     const saved = await saveWidget(draft);

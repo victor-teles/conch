@@ -26,6 +26,7 @@ const commands = rootCommands({
   openImport: vi.fn(),
   openSettings: vi.fn(),
   openThemes: vi.fn(),
+  openWelcome: vi.fn(),
   sendFeedback: vi.fn(),
   startMode: vi.fn(),
 });
@@ -66,6 +67,7 @@ describe("buildRootSections", () => {
       "themes",
       "export-bundle",
       "import-bundle",
+      "set-up",
       "send-feedback",
       "hide",
     ]);
@@ -144,6 +146,18 @@ describe("buildRootSections", () => {
       query: "billing",
     });
     expect(ids(sections)).toStrictEqual(["ask", "build-app", "a"]);
+  });
+
+  it("asks without offering to build an app when apps are not offered", () => {
+    const sections = buildRootSections({
+      aiSetup: null,
+      askWith: connections[0],
+      commands,
+      connections,
+      offerBuildApp: false,
+      query: "billing",
+    });
+    expect(ids(sections)).toStrictEqual(["ask", "a"]);
   });
 
   it("offers no ask row for an empty query", () => {

@@ -21,9 +21,10 @@
     "e2e": "playwright test",
     "e2e:headed": "playwright test --headed",
     "e2e:ui": "playwright test --ui",
+    "eval:ask": "bun run scripts/ask-eval/run.ts",
     "serve": "vite preview",
     "start": "vite",
-    "check-types": "tsgo --noEmit"
+    "check-types": "tsgo --noEmit && tsgo --noEmit -p scripts/ask-eval/tsconfig.json"
   },
   "dependencies": {
     "@base-ui/react": "^1.0.0",

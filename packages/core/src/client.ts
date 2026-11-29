@@ -96,9 +96,12 @@ export type {
   RedisSizeUnit,
   SchemaInfo,
   SchemaItem,
+  SshTunnelOptions,
   TableItem,
   TabularResult,
   TestConnectionResult,
+  TlsMode,
+  TlsOptions,
   ViewItem,
 } from "./types.ts";
 export { isSqlDialect } from "./types.ts";
@@ -160,3 +163,5 @@ export type {
 } from "./request-url.ts";
 export { toTabular } from "./to-tabular.ts";
 export type { ToTabularOptions } from "./to-tabular.ts";
+export { effectiveValueHints, MAX_AI_NOTES } from "./ai-context.ts";
+export type { ValueHintsSetting } from "./ai-context.ts";

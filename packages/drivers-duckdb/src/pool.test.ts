@@ -234,6 +234,49 @@ describe("duckdbPool > fetchSchema", () => {
     expect(schema.views.map((v) => v.name)).toStrictEqual(["active_users"]);
   });
 
+  it("reads table, view and column comments in the catalog queries", async () => {
+    const { pool, runAndReadAll } = buildPool({
+      columns: {
+        columns: [
+          { name: "table_name", type: "VARCHAR" },
+          { name: "column_name", type: "VARCHAR" },
+          { name: "data_type", type: "VARCHAR" },
+          { name: "is_nullable", type: "BOOLEAN" },
+          { name: "column_default", type: "VARCHAR" },
+          { name: "is_pk", type: "BOOLEAN" },
+          { name: "comment", type: "VARCHAR" },
+        ],
+        rows: [
+          ["orders", "status", "VARCHAR", false, null, false, "paid or void"],
+          ["orders", "id", "INTEGER", false, null, true, null],
+        ],
+      },
+      relations: {
+        columns: [
+          { name: "table_name", type: "VARCHAR" },
+          { name: "table_type", type: "VARCHAR" },
+          { name: "estimated_size", type: "BIGINT" },
+          { name: "comment", type: "VARCHAR" },
+        ],
+        rows: [
+          ["orders", "BASE TABLE", "1", "one row per checkout"],
+          ["paid", "VIEW", null, "paid orders only"],
+        ],
+      },
+    });
+    const result = await pool.fetchSchema("main");
+    const schema = must(result.schemas[0], "schemas[0]");
+    const orders = must(schema.tables[0], "tables[0]");
+
+    expect(runAndReadAll).toHaveBeenCalledTimes(4);
+    expect(orders.comment).toBe("one row per checkout");
+    expect(orders.columns.map((c) => c.comment)).toStrictEqual([
+      "paid or void",
+      undefined,
+    ]);
+    expect(schema.views[0]?.comment).toBe("paid orders only");
+  });
+
   it("flags primary key columns and leaves others unflagged", async () => {
     const { pool } = buildPool({
       columns: {

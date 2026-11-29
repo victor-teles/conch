@@ -4,15 +4,22 @@ import type {
   Pool,
   TestConnectionResult,
 } from "@conch/core";
+import type { ResolvedTls } from "@conch/core/tls";
+import type { PoolOptions } from "mysql2/promise";
 
+import { nodeTlsOptions, resolveTls } from "@conch/core/tls";
 import { createPool } from "mysql2/promise";
+import net from "node:net";
 
 import { mapMysqlError, MysqlPool } from "./pool.ts";
 
 const CONNECT_TIMEOUT_MS = 10_000;
 
-function buildPoolOptions(params: ConnectionParams) {
-  return {
+export function buildPoolOptions(
+  params: ConnectionParams,
+  tls: ResolvedTls
+): PoolOptions {
+  const options: PoolOptions = {
     bigNumberStrings: true,
     connectTimeout: CONNECT_TIMEOUT_MS,
     database: params.database,
@@ -25,7 +32,18 @@ function buildPoolOptions(params: ConnectionParams) {
     supportBigNumbers: true,
     user: params.username,
     waitForConnections: true,
-  } as const;
+  };
+  const ssl = nodeTlsOptions(tls);
+  if (ssl) {
+    options.ssl =
+      tls.mode === "verify" ? { ...ssl, verifyIdentity: true } : ssl;
+  }
+  const serverName = params.tlsServerName;
+  if (ssl && serverName) {
+    options.host = serverName;
+    options.stream = () => net.connect(params.port, params.host);
+  }
+  return options;
 }
 
 export class MysqlDriver implements Driver {
@@ -35,8 +53,9 @@ export class MysqlDriver implements Driver {
     params: ConnectionParams
   ): Promise<TestConnectionResult> {
     const start = performance.now();
+    const tls = await resolveTls(params.tls);
     const pool = createPool({
-      ...buildPoolOptions(params),
+      ...buildPoolOptions(params, tls),
       connectionLimit: 1,
     });
     try {
@@ -58,8 +77,9 @@ export class MysqlDriver implements Driver {
   }
 
   async connect(_id: string, params: ConnectionParams): Promise<Pool> {
+    const tls = await resolveTls(params.tls);
     const pool = createPool({
-      ...buildPoolOptions(params),
+      ...buildPoolOptions(params, tls),
       connectAttributes: { program_name: this.dbType },
       connectionLimit: 5,
     });

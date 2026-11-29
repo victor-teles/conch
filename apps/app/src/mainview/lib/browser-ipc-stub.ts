@@ -10,6 +10,7 @@ import type {
   ImportSource,
   LookupRequest,
   ExternalSource,
+  FinishOnboardingRequest,
   HttpEndpointInput,
   McpServerInput,
   McpSettingsUpdate,
@@ -22,11 +23,7 @@ import type {
   WidgetDraft,
 } from "@conch/rpc";
 
-import {
-  DEFAULT_CLIPBOARD_LOOKUPS,
-  DEFAULT_LAUNCHER_HOTKEY,
-  SAMPLE_CONNECTION_ID,
-} from "@conch/rpc";
+import { DEFAULT_CLIPBOARD_LOOKUPS, SAMPLE_CONNECTION_ID } from "@conch/rpc";
 
 import type { createMiniAppEmulator } from "@/lib/browser-mini-app-stub";
 
@@ -34,6 +31,7 @@ import { createActionEmulator } from "@/lib/browser-action-stub";
 import { createAskEmulator, languageForType } from "@/lib/browser-ask-stub";
 import { createBoardEmulator } from "@/lib/browser-board-stub";
 import { createBundleEmulator } from "@/lib/browser-bundle-stub";
+import { createHotkeyEmulator } from "@/lib/browser-hotkey-stub";
 import { createLinkOpener } from "@/lib/browser-link-stub";
 import {
   createClipboardEmulator,
@@ -60,6 +58,9 @@ const CONNECTIONS_KEY = "conch-connections";
 const ACTIVE_CONNECTION_KEY = "conch-active-connection";
 const AI_SETTINGS_KEY = "conch-ai-settings";
 const CLIPBOARD_LOOKUPS_KEY = "conch-clipboard-lookups";
+const EXPERIMENTAL_KEY = "conch-experimental";
+const BROWSER_CA_CERT_PATH = "/Users/demo/certs/server-ca.pem";
+const BROWSER_SSH_IDENTITY_PATH = "/Users/demo/.ssh/id_ed25519";
 
 const readJson = (key: string): unknown => {
   const raw = localStorage.getItem(key);
@@ -195,10 +196,18 @@ const writeClipboardLookups = (enabled: boolean): { enabled: boolean } => {
   return { enabled };
 };
 
-const isLauncherHotkey = (event: KeyboardEvent): boolean =>
-  event.altKey && event.shiftKey && event.code === "Space";
+// On by default so the e2e specs for apps, actions and sources run as before.
+const readExperimental = (): boolean => readJson(EXPERIMENTAL_KEY) !== false;
 
-const createLauncherEmulator = (emit: EmitMessage) => {
+const writeExperimental = (enabled: boolean): { enabled: boolean } => {
+  localStorage.setItem(EXPERIMENTAL_KEY, JSON.stringify(enabled));
+  return { enabled };
+};
+
+const createLauncherEmulator = (
+  emit: EmitMessage,
+  isLauncherHotkey: (event: KeyboardEvent) => boolean
+) => {
   const launcher = { visible: true };
   const clipboard = createClipboardEmulator(readClipboardLookups);
   window.addEventListener("keydown", (event) => {
@@ -323,9 +332,20 @@ const openBoardTab = (boardId: string) => {
   window.open(`#/board/${encodeURIComponent(boardId)}`, "_blank");
 };
 
+// The welcome window closes and the launcher opens in its place; the view
+// waits in ipc until the launcher subscribes.
+const finishWelcome = (
+  emit: EmitMessage,
+  { tryView }: FinishOnboardingRequest
+) => {
+  window.location.hash = "#/";
+  emit("launcherNavigate", { view: tryView ?? "root" });
+};
+
 const createDispatcher = (emit: EmitMessage) => {
   const ai = createAiSettingsStore();
-  const launcher = createLauncherEmulator(emit);
+  const hotkeys = createHotkeyEmulator(emit);
+  const launcher = createLauncherEmulator(emit, hotkeys.matches);
   const sources = createSourceEmulator();
   const widgets = createWidgetEmulator(sources);
   const actions = createActionEmulator({
@@ -462,6 +482,8 @@ const createDispatcher = (emit: EmitMessage) => {
     exportBundle: (payload) => bundles.exportBundle(payload),
     exportTheme: (payload) =>
       themes.exportTheme(payload as { themeId: string }),
+    finishOnboarding: (payload) =>
+      finishWelcome(emit, payload as FinishOnboardingRequest),
     getActiveConnection: () => readActiveConnection(),
     getAiSettings: () => ai.get(),
     getAllHistory: () => [],
@@ -469,8 +491,13 @@ const createDispatcher = (emit: EmitMessage) => {
     getBoard: (payload) => boards.getBoard(payload as { boardId: string }),
     getClipboardLookups: () => ({ enabled: readClipboardLookups() }),
     getConnections: () => readConnections(),
+    getExperimental: () => ({
+      enabled: readExperimental(),
+      hasActivity: actions.listActionActivity().activity.length > 0,
+    }),
     getHistory: () => [],
-    getLauncherHotkey: () => DEFAULT_LAUNCHER_HOTKEY,
+    getLauncherHotkey: () => hotkeys.getLauncherHotkey(),
+    getLoginItem: () => hotkeys.getLoginItem(),
     getMcpSettings: () => mcp.getMcpSettings(),
     getThemeState: () => themes.getThemeState(),
     getUpdateChannel: () => "stable",
@@ -495,8 +522,16 @@ const createDispatcher = (emit: EmitMessage) => {
     openBoard: (payload) => {
       openBoardTab((payload as { boardId: string }).boardId);
     },
+    openLoginItemSettings: noop,
+    openWelcome: () => {
+      window.open("#/welcome/main", "_blank");
+    },
     openWidgetInLauncher: noop,
+    pauseLauncherHotkey: (payload) =>
+      hotkeys.pauseLauncherHotkey(payload as { paused: boolean }),
     peekSchema: () => demoSchemaPeek(),
+    pickCaCertificate: () => BROWSER_CA_CERT_PATH,
+    pickSshIdentityFile: () => BROWSER_SSH_IDENTITY_PATH,
     previewImport: (payload) =>
       bundles.previewImport(payload as { source: ImportSource }),
     previewSource: (payload) =>
@@ -547,6 +582,12 @@ const createDispatcher = (emit: EmitMessage) => {
       ),
     setClipboardLookups: (payload) =>
       writeClipboardLookups((payload as { enabled: boolean }).enabled),
+    setExperimental: (payload) =>
+      writeExperimental((payload as { enabled: boolean }).enabled),
+    setLauncherHotkey: (payload) =>
+      hotkeys.setLauncherHotkey(payload as { accelerator: string }),
+    setLoginItem: (payload) =>
+      hotkeys.setLoginItem(payload as { enabled: boolean }),
     setMcpToolRead: (payload) =>
       sources.setMcpToolRead(payload as SetMcpToolReadRequest),
     setThemeSettings: (payload) =>

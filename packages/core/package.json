@@ -6,8 +6,10 @@
   "exports": {
     ".": "./src/index.ts",
     "./client": "./src/client.ts",
+    "./connection-options": "./src/connection-options.ts",
     "./mini-apps": "./src/mini-apps.ts",
-    "./themes": "./src/themes.ts"
+    "./themes": "./src/themes.ts",
+    "./tls": "./src/tls.ts"
   },
   "scripts": {
     "check-types": "tsgo --noEmit",

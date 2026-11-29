@@ -21,6 +21,12 @@
       "electrobun/view": ["./.hutch/types/browser/index.d.ts"]
     }
   },
-  "include": ["src/**/*", "electrobun.config.ts", "vite.config.ts"],
+  "include": [
+    "src/**/*",
+    "scripts/release-notes.ts",
+    "scripts/release-notes.test.ts",
+    "electrobun.config.ts",
+    "vite.config.ts"
+  ],
   "exclude": ["node_modules", "dist", "build"]
 }

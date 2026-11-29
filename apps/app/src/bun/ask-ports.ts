@@ -17,8 +17,10 @@ import {
   runRedisReadPlan,
 } from "@conch/drivers/read";
 
+import type { AskContextDeps } from "./ask-context-ports.ts";
 import type { SchemaCache } from "./schema-cache.ts";
 
+import { askContextPorts } from "./ask-context-ports.ts";
 import {
   ensurePool,
   findConnection,
@@ -41,7 +43,7 @@ export const toSetupFailure = (error: unknown): SetupFailure =>
     ? error
     : new SetupFailure("QUERY_FAILED", DbError.fromUnknown(error).message);
 
-export interface AskPortsDeps {
+export interface AskPortsDeps extends AskContextDeps {
   pools: ConnectionPoolManager;
   schemas: SchemaCache;
   loadModel(): Promise<LanguageModel | null>;
@@ -182,6 +184,12 @@ export const buildAskPorts = async (
   const { connection, database } = open;
   const { engine, run } = selected;
   return {
+    ...askContextPorts(deps, {
+      connection,
+      database,
+      dialect: open.pool.dialect,
+      run: sqlRunner(open),
+    }),
     connectionLabel: connection.name,
     engine,
     execute: withHistory(open, engine.language, run),

@@ -4,6 +4,7 @@ import {
   ActivityIcon,
   AppWindowIcon,
   ArrowLeftRightIcon,
+  CompassIcon,
   DatabaseZapIcon,
   DownloadIcon,
   EyeOffIcon,
@@ -42,12 +43,13 @@ interface RootCommandHandlers {
   addSample: (() => void) | null;
   addConnection: () => void;
   newBoard: () => void;
-  newApp: () => void;
-  newSourceWidget: () => void;
-  openActivity: () => void;
+  newApp: (() => void) | null;
+  newSourceWidget: (() => void) | null;
+  openActivity: (() => void) | null;
   openHistory: () => void;
   openSettings: () => void;
   openThemes: () => void;
+  openWelcome: () => void;
   sendFeedback: () => void;
   exportAll: () => void;
   openImport: () => void;
@@ -65,6 +67,41 @@ const sampleCommand = (run: () => void): LauncherCommand => ({
   title: "Try the Sample Database",
 });
 
+const newAppCommand = (run: () => void): LauncherCommand => ({
+  actionLabel: "Build",
+  icon: AppWindowIcon,
+  id: "new-app",
+  keywords: ["app", "tool", "panel", "build", "mini"],
+  run,
+  subtitle: "Describe a small tool and press ↵ on Build an app",
+  title: "New App",
+});
+
+const sourceWidgetCommand = (run: () => void): LauncherCommand => ({
+  actionLabel: "Choose",
+  icon: PlugIcon,
+  id: "new-source-widget",
+  keywords: ["widget", "mcp", "http", "api", "source", "stripe", "github"],
+  run,
+  subtitle: "From an MCP server or an HTTP API",
+  title: "New Widget from a Source…",
+});
+
+const activityCommand = (run: () => void): LauncherCommand => ({
+  actionLabel: "Open",
+  icon: ActivityIcon,
+  id: "activity",
+  keywords: ["audit", "log", "writes", "actions", "ran"],
+  run,
+  subtitle: "Writes and links you ran, in a verified log",
+  title: "Activity",
+});
+
+const offered = (
+  run: (() => void) | null,
+  command: (run: () => void) => LauncherCommand
+): LauncherCommand[] => (run ? [command(run)] : []);
+
 export const rootCommands = ({
   addSample,
   addConnection,
@@ -75,6 +112,7 @@ export const rootCommands = ({
   openHistory,
   openSettings,
   openThemes,
+  openWelcome,
   sendFeedback,
   exportAll,
   openImport,
@@ -90,7 +128,7 @@ export const rootCommands = ({
     subtitle: "PostgreSQL, MySQL, SQLite and more",
     title: "Add Connection",
   },
-  ...(addSample ? [sampleCommand(addSample)] : []),
+  ...offered(addSample, sampleCommand),
   {
     actionLabel: "Create",
     icon: LayoutGridIcon,
@@ -100,24 +138,8 @@ export const rootCommands = ({
     subtitle: "A live grid of widgets with shared inputs",
     title: "New Board",
   },
-  {
-    actionLabel: "Build",
-    icon: AppWindowIcon,
-    id: "new-app",
-    keywords: ["app", "tool", "panel", "build", "mini"],
-    run: newApp,
-    subtitle: "Describe a small tool and press ↵ on Build an app",
-    title: "New App",
-  },
-  {
-    actionLabel: "Choose",
-    icon: PlugIcon,
-    id: "new-source-widget",
-    keywords: ["widget", "mcp", "http", "api", "source", "stripe", "github"],
-    run: newSourceWidget,
-    subtitle: "From an MCP server or an HTTP API",
-    title: "New Widget from a Source…",
-  },
+  ...offered(newApp, newAppCommand),
+  ...offered(newSourceWidget, sourceWidgetCommand),
   {
     actionLabel: "Start",
     icon: SquareTerminalIcon,
@@ -158,15 +180,7 @@ export const rootCommands = ({
     subtitle: "Every question you've asked",
     title: "Search History",
   },
-  {
-    actionLabel: "Open",
-    icon: ActivityIcon,
-    id: "activity",
-    keywords: ["audit", "log", "writes", "actions", "ran"],
-    run: openActivity,
-    subtitle: "Writes and links you ran, in a verified log",
-    title: "Activity",
-  },
+  ...offered(openActivity, activityCommand),
   {
     actionLabel: "Open",
     icon: SlidersHorizontalIcon,
@@ -203,6 +217,15 @@ export const rootCommands = ({
     run: openImport,
     subtitle: "From the clipboard or a .conch.json file",
     title: "Import Widgets and Boards…",
+  },
+  {
+    actionLabel: "Open",
+    icon: CompassIcon,
+    id: "set-up",
+    keywords: ["welcome", "onboarding", "setup", "start", "tour"],
+    run: openWelcome,
+    subtitle: "Hotkey, database and AI provider, step by step",
+    title: "Set Up Conch…",
   },
   {
     actionLabel: "Open",

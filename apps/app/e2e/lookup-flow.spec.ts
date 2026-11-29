@@ -64,6 +64,8 @@ const hitRows = (page: Page) =>
     .getByRole("option");
 
 const enableClipboardLookups = async (page: Page) => {
+  // ⌘, is handled by the launcher, so it has to be mounted first.
+  await expect(searchBox(page)).toBeVisible();
   await page.keyboard.press("Meta+Comma");
   const box = page.getByRole("checkbox", {
     name: "Suggest lookups from the clipboard",

@@ -1,7 +1,13 @@
+import type { SetLauncherHotkeyResult } from "@conch/rpc";
+
 import { useCallback, useEffect, useState } from "react";
 
 import { getErrorMessage } from "@/lib/error-message";
-import { getLauncherHotkey } from "@/lib/ipc";
+import {
+  getLauncherHotkey,
+  onLauncherHotkeyChanged,
+  setLauncherHotkey,
+} from "@/lib/ipc";
 
 export type HotkeySetting =
   | { status: "loading" }
@@ -37,10 +43,36 @@ export const useLauncherHotkeySetting = () => {
     };
   }, [attempt]);
 
+  useEffect(
+    () =>
+      onLauncherHotkeyChanged((accelerator) =>
+        setSetting({ accelerator, status: "ready" })
+      ),
+    []
+  );
+
   const retry = useCallback(() => {
     setSetting({ status: "loading" });
     setAttempt((value) => value + 1);
   }, []);
 
-  return { retry, setting };
+  const change = useCallback(
+    async (accelerator: string): Promise<SetLauncherHotkeyResult> => {
+      try {
+        const result = await setLauncherHotkey(accelerator);
+        if (result.ok) {
+          setSetting({ accelerator: result.accelerator, status: "ready" });
+        }
+        return result;
+      } catch (error) {
+        return {
+          message: getErrorMessage(error, "The hotkey couldn’t be changed."),
+          ok: false,
+        };
+      }
+    },
+    []
+  );
+
+  return { change, retry, setting };
 };

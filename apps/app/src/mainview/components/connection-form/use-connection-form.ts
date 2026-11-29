@@ -13,11 +13,7 @@ import type {
   DatabaseType,
 } from "@/lib/connections";
 
-import {
-  DEFAULT_PORTS,
-  saveConnection,
-  updateConnection,
-} from "@/lib/connections";
+import { saveConnection, updateConnection } from "@/lib/connections";
 
 import type {
   ConnectionDraft,
@@ -27,7 +23,11 @@ import type {
 
 import { INITIAL_STATE, connectionToFormState } from "./connection-form-state";
 import { NEEDS_HOST, NEEDS_USERNAME } from "./constants";
+import { withDatabaseType } from "./database-type-state";
 import { attemptTestConnection, buildConnection, validate } from "./lib";
+import { useConnectionAiContext } from "./use-connection-ai-context";
+import { useConnectionSsh } from "./use-connection-ssh";
+import { useConnectionTls } from "./use-connection-tls";
 
 export const useConnectionForm = (
   connection: DatabaseConnection | undefined,
@@ -45,9 +45,6 @@ export const useConnectionForm = (
   const [appearanceOpen, setAppearanceOpen] = useState(
     Boolean(initial.emoji || initial.color)
   );
-  const [aiContextOpen, setAiContextOpen] = useState(
-    Boolean(initial.piiRedaction)
-  );
 
   const latestForm = useRef(form);
   const savedForm = useRef(false);
@@ -64,6 +61,14 @@ export const useConnectionForm = (
   const hasHost = NEEDS_HOST.has(form.type);
   const hasUsername = NEEDS_USERNAME.has(form.type);
 
+  const markEdited = useCallback(() => {
+    setTestStatus({ state: "idle" });
+    setFormError(null);
+  }, []);
+  const tls = useConnectionTls(setForm, markEdited);
+  const ssh = useConnectionSsh(initial, setForm, markEdited);
+  const aiContext = useConnectionAiContext(initial, setForm);
+
   const updateField = useCallback(
     <K extends keyof FormState>(key: K) =>
       (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -78,15 +83,7 @@ export const useConnectionForm = (
     if (!value) {
       return;
     }
-    setForm((prev) => ({
-      ...prev,
-      database: value === "redis" ? "0" : prev.database,
-      host: NEEDS_HOST.has(value) ? prev.host || "localhost" : "",
-      password: NEEDS_HOST.has(value) ? prev.password : "",
-      port: String(DEFAULT_PORTS[value]),
-      type: value,
-      username: NEEDS_USERNAME.has(value) ? prev.username : "",
-    }));
+    setForm((prev) => withDatabaseType(prev, value));
     setTestStatus({ state: "idle" });
   }, []);
 
@@ -115,19 +112,9 @@ export const useConnectionForm = (
         env === "prod" && prev.piiRedaction === undefined
           ? true
           : prev.piiRedaction,
+      valueHints: env === "prod" ? undefined : prev.valueHints,
     }));
   }, []);
-
-  const handlePiiRedactionChange = useCallback((checked: boolean) => {
-    setForm((prev) => ({ ...prev, piiRedaction: checked }));
-  }, []);
-
-  const handleCustomPiiPatternsChange = useCallback(
-    (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-      setForm((prev) => ({ ...prev, customPiiPatterns: e.target.value }));
-    },
-    []
-  );
 
   const handleTestConnection = useCallback(async () => {
     const validationError = validate(form);
@@ -174,22 +161,21 @@ export const useConnectionForm = (
   );
 
   return {
-    aiContextOpen,
+    ...tls,
+    ...ssh,
+    ...aiContext,
     appearanceOpen,
     form,
     formError,
     handleColorSelect,
-    handleCustomPiiPatternsChange,
     handleEmojiSelect,
     handleEnvChange,
-    handlePiiRedactionChange,
     handleSubmit,
     handleTestConnection,
     handleTrustCertChange,
     handleTypeChange,
     hasHost,
     hasUsername,
-    setAiContextOpen,
     setAppearanceOpen,
     testStatus,
     updateField,

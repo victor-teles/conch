@@ -1,0 +1,181 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`loginItemRow > asks for approval in System Settings and opens it 1`] = `
+<div>
+  <div
+    class="flex min-h-14 items-center justify-between gap-6 px-4 py-2.5"
+  >
+    <div
+      class="flex min-w-0 flex-col gap-0.5"
+    >
+      <span
+        class="type-body text-foreground"
+      >
+        Open Conch at login
+      </span>
+      <span
+        class="type-meta text-panel-muted"
+      >
+        <span
+          aria-live="polite"
+          class=""
+        >
+          <span
+            data-slot="swap-text"
+          >
+            <span
+              class="inline-block"
+            >
+              Keeps your hotkey working after a restart.
+            </span>
+            <span
+              class="inline-block"
+            >
+              Allow Conch in System Settings → General → Login Items.
+            </span>
+          </span>
+        </span>
+      </span>
+    </div>
+    <div
+      class="flex shrink-0 items-center"
+    >
+      <div
+        class="flex items-center gap-3"
+      >
+        <button
+          class="flex h-7 shrink-0 items-center gap-1 rounded-[8px] bg-row-hover px-2.5 type-meta text-foreground hover:bg-row-active focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          tabindex="0"
+          type="button"
+        >
+          Open Login Items
+          <svg
+            aria-hidden="true"
+            class="lucide lucide-arrow-up-right size-3"
+            fill="none"
+            height="24"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            viewBox="0 0 24 24"
+            width="24"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M7 7h10v10"
+            />
+            <path
+              d="M7 17 17 7"
+            />
+          </svg>
+        </button>
+        <span
+          aria-checked="true"
+          aria-label="Open Conch at login"
+          class="peer relative flex size-4 shrink-0 items-center justify-center rounded-[4px] border border-input transition-all duration-150 ease-out outline-none group-has-disabled/field:opacity-50 after:absolute after:-inset-x-3 after:-inset-y-2 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 aria-invalid:aria-checked:border-primary dark:bg-input/30 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 data-checked:border-primary data-checked:bg-primary data-checked:text-primary-foreground dark:data-checked:bg-primary"
+          data-checked=""
+          data-slot="checkbox"
+          id="base-ui-_r_id_"
+          role="checkbox"
+          tabindex="0"
+        >
+          <span
+            class="
+          grid place-content-center text-current transition-none
+          [&>svg]:size-3.5
+        "
+            data-checked=""
+            data-slot="checkbox-indicator"
+          >
+            <svg
+              aria-hidden="true"
+              class="lucide lucide-check"
+              fill="none"
+              height="24"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+              width="24"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="M20 6 9 17l-5-5"
+              />
+            </svg>
+          </span>
+        </span>
+        <input
+          aria-hidden="true"
+          checked=""
+          style="clip-path: inset(50%); overflow: hidden; white-space: nowrap; border: 0px; padding: 0px; width: 1px; height: 1px; margin: -1px; position: fixed; top: 0px; left: 0px"
+          tabindex="-1"
+          type="checkbox"
+        />
+      </div>
+    </div>
+  </div>
+</div>
+`;
+
+exports[`loginItemRow > turns opening at login on and reads the status back 1`] = `
+<div>
+  <div
+    class="flex min-h-14 items-center justify-between gap-6 px-4 py-2.5"
+  >
+    <div
+      class="flex min-w-0 flex-col gap-0.5"
+    >
+      <span
+        class="type-body text-foreground"
+      >
+        Open Conch at login
+      </span>
+      <span
+        class="type-meta text-panel-muted"
+      >
+        <span
+          aria-live="polite"
+          class=""
+        >
+          <span
+            data-slot="swap-text"
+          >
+            <span
+              class="inline-block"
+            >
+              Keeps your hotkey working after a restart.
+            </span>
+          </span>
+        </span>
+      </span>
+    </div>
+    <div
+      class="flex shrink-0 items-center"
+    >
+      <div
+        class="flex items-center gap-3"
+      >
+        <span
+          aria-checked="false"
+          aria-label="Open Conch at login"
+          class="peer relative flex size-4 shrink-0 items-center justify-center rounded-[4px] border border-input transition-all duration-150 ease-out outline-none group-has-disabled/field:opacity-50 after:absolute after:-inset-x-3 after:-inset-y-2 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 aria-invalid:aria-checked:border-primary dark:bg-input/30 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 data-checked:border-primary data-checked:bg-primary data-checked:text-primary-foreground dark:data-checked:bg-primary"
+          data-slot="checkbox"
+          data-unchecked=""
+          id="base-ui-_r_id_"
+          role="checkbox"
+          tabindex="0"
+        />
+        <input
+          aria-hidden="true"
+          style="clip-path: inset(50%); overflow: hidden; white-space: nowrap; border: 0px; padding: 0px; width: 1px; height: 1px; margin: -1px; position: fixed; top: 0px; left: 0px"
+          tabindex="-1"
+          type="checkbox"
+        />
+      </div>
+    </div>
+  </div>
+</div>
+`;

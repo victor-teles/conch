@@ -8,6 +8,7 @@ const SCORE_TABLE_EXACT = 10;
 const SCORE_TABLE_PARTIAL = 5;
 const SCORE_COLUMN_EXACT = 3;
 const SCORE_COLUMN_PARTIAL = 1;
+const SCORE_NOTED_TABLE = 5;
 const MIN_TOKEN_LENGTH = 3;
 
 const STOP_WORDS = new Set([
@@ -36,11 +37,20 @@ export interface FilteredSchema {
   omittedTables: number;
 }
 
-interface Relation {
+export interface RelevanceContext {
+  notes?: string;
+  exampleSql?: readonly string[];
+}
+
+export interface RelationLike {
+  name: string;
+  columns: readonly ColumnDetail[];
+  comment?: string | null;
+}
+
+interface Relation extends RelationLike {
   key: string;
   schemaName: string;
-  name: string;
-  columns: ColumnDetail[];
   table: TableItem | null;
   index: number;
 }
@@ -65,17 +75,17 @@ const words = (text: string): string[] =>
     .filter((word) => word.length >= MIN_TOKEN_LENGTH)
     .map(stem);
 
-const promptTokens = (prompt: string): string[] => [
-  ...new Set(words(prompt).filter((word) => !STOP_WORDS.has(word))),
+export const questionTokens = (text: string): string[] => [
+  ...new Set(words(text).filter((word) => !STOP_WORDS.has(word))),
 ];
 
-const scoreName = (
-  name: string,
-  tokens: string[],
+export const scoreWords = (
+  text: string,
+  tokens: readonly string[],
   exact: number,
   partial: number
 ): number => {
-  const parts = words(name);
+  const parts = words(text);
   const joined = parts.join("_");
   let score = 0;
   for (const token of tokens) {
@@ -88,26 +98,72 @@ const scoreName = (
   return score;
 };
 
-const scoreRelation = (relation: Relation, tokens: string[]): number =>
-  scoreName(relation.name, tokens, SCORE_TABLE_EXACT, SCORE_TABLE_PARTIAL) +
-  relation.columns.reduce(
-    (total, column) =>
-      total +
-      scoreName(column.name, tokens, SCORE_COLUMN_EXACT, SCORE_COLUMN_PARTIAL),
-    0
+const identifiersIn = (texts: readonly string[]): Set<string> =>
+  new Set(
+    texts
+      .join("\n")
+      .toLowerCase()
+      .split(/[^a-z0-9_$]+/)
+      .filter((word) => word.length > 0)
   );
+
+const columnScore = (column: ColumnDetail, tokens: readonly string[]) =>
+  scoreWords(column.name, tokens, SCORE_COLUMN_EXACT, SCORE_COLUMN_PARTIAL) +
+  scoreWords(
+    column.comment ?? "",
+    tokens,
+    SCORE_COLUMN_EXACT,
+    SCORE_COLUMN_PARTIAL
+  );
+
+export interface Relevance {
+  score(relation: RelationLike): number;
+  isExampleTable(name: string): boolean;
+}
+
+export const createRelevance = (
+  question: string,
+  context: RelevanceContext = {}
+): Relevance => {
+  const tokens = questionTokens(question);
+  const noted = identifiersIn([context.notes ?? ""]);
+  const exampleTables = identifiersIn(context.exampleSql ?? []);
+  return {
+    isExampleTable: (name) => exampleTables.has(name.toLowerCase()),
+    score: (relation) =>
+      scoreWords(
+        relation.name,
+        tokens,
+        SCORE_TABLE_EXACT,
+        SCORE_TABLE_PARTIAL
+      ) +
+      scoreWords(
+        relation.comment ?? "",
+        tokens,
+        SCORE_COLUMN_EXACT,
+        SCORE_COLUMN_PARTIAL
+      ) +
+      (noted.has(relation.name.toLowerCase()) ? SCORE_NOTED_TABLE : 0) +
+      relation.columns.reduce(
+        (total, column) => total + columnScore(column, tokens),
+        0
+      ),
+  };
+};
 
 const relationsOf = (schema: SchemaInfo): Relation[] =>
   schema.schemas
     .flatMap((item) => [
       ...item.tables.map((table) => ({
         columns: table.columns,
+        comment: table.comment,
         name: table.name,
         schemaName: item.name,
         table,
       })),
       ...item.views.map((view) => ({
         columns: view.columns,
+        comment: view.comment,
         name: view.name,
         schemaName: item.name,
         table: null,
@@ -119,12 +175,12 @@ const relationsOf = (schema: SchemaInfo): Relation[] =>
       key: `${relation.schemaName}.${relation.name}`,
     }));
 
-const byRelevance = (tokens: string[]) => {
+const byRelevance = (relevance: Relevance) => {
   const scores = new Map<Relation, number>();
   const scoreOf = (relation: Relation): number => {
     let score = scores.get(relation);
     if (score === undefined) {
-      score = scoreRelation(relation, tokens);
+      score = relevance.score(relation);
       scores.set(relation, score);
     }
     return score;
@@ -151,10 +207,18 @@ const neighborKeys = (relation: Relation, all: Relation[]): string[] => {
   return [...outbound, ...inbound];
 };
 
-const keepRelations = (relations: Relation[], prompt: string): Set<string> => {
-  const ranked = relations.toSorted(byRelevance(promptTokens(prompt)));
+const keepRelations = (
+  relations: Relation[],
+  relevance: Relevance
+): Set<string> => {
+  const ranked = relations.toSorted(byRelevance(relevance));
   const relevant = ranked.slice(0, RELEVANT_TABLES);
   const kept = new Set(relevant.map((relation) => relation.key));
+  for (const relation of relations) {
+    if (relevance.isExampleTable(relation.name)) {
+      kept.add(relation.key);
+    }
+  }
   const known = new Set(relations.map((relation) => relation.key));
   for (const relation of relevant) {
     for (const key of neighborKeys(relation, relations)) {
@@ -171,13 +235,14 @@ const keepRelations = (relations: Relation[], prompt: string): Set<string> => {
 
 export const selectRelevantSchema = (
   schema: SchemaInfo,
-  prompt: string
+  question: string,
+  context: RelevanceContext = {}
 ): FilteredSchema => {
   const relations = relationsOf(schema);
   if (relations.length <= PREFILTER_THRESHOLD) {
     return { omittedTables: 0, schema };
   }
-  const kept = keepRelations(relations, prompt);
+  const kept = keepRelations(relations, createRelevance(question, context));
   const isKept = (schemaName: string, name: string) =>
     kept.has(`${schemaName}.${name}`);
   return {

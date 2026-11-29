@@ -294,7 +294,13 @@ export const scrubSecrets = (
   if (!connection) {
     return text;
   }
-  const secrets = [connection.password, connection.username, connection.host]
+  const secrets = [
+    connection.password,
+    connection.username,
+    connection.host,
+    connection.ssh?.host ?? "",
+    connection.ssh?.user ?? "",
+  ]
     .filter((secret) => secret.length >= SECRET_MIN_LENGTH)
     .toSorted((a, b) => b.length - a.length);
   let scrubbed = text;

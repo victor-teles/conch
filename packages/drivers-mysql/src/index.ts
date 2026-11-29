@@ -1,2 +1,2 @@
-export { MysqlDriver } from "./driver.ts";
+export { buildPoolOptions, MysqlDriver } from "./driver.ts";
 export { mapMysqlError, MysqlPool } from "./pool.ts";

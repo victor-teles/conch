@@ -9,6 +9,8 @@ import Electrobun, {
   Utils,
 } from "electrobun/main";
 
+import type { HotkeyOwner } from "./hotkey-setting.ts";
+import type { HotkeyRegistration } from "./launcher-hotkey.ts";
 import type { AppRpc } from "./rpc.ts";
 import type { TrayStatus } from "./tray-status.ts";
 
@@ -23,7 +25,7 @@ import {
   resizedFrame,
   workAreaForPoint,
 } from "./launcher-geometry.ts";
-import { registerLauncherHotkey } from "./launcher-hotkey.ts";
+import { createLauncherHotkey } from "./launcher-hotkey.ts";
 import { createNavigationGate } from "./launcher-navigation.ts";
 import { summonPayload } from "./summon-payload.ts";
 import {
@@ -34,7 +36,7 @@ import {
   trayTitle,
 } from "./tray-status.ts";
 
-export interface LauncherController {
+export interface LauncherController extends HotkeyOwner {
   hide(): void;
   markRendererReady(): void;
   navigate(view: LauncherNavigateView): void;
@@ -56,6 +58,8 @@ interface CreateLauncherOptions {
   onWatchedOpened: (watchId: string) => void;
   onInstallUpdate: () => void;
   onHotkeyPressed: () => void;
+  onOpenWelcome: () => void;
+  startHidden: boolean;
 }
 
 const cursorWorkArea = () => {
@@ -73,6 +77,8 @@ export function createLauncher({
   onWatchedOpened,
   onInstallUpdate,
   onHotkeyPressed,
+  onOpenWelcome,
+  startHidden,
 }: CreateLauncherOptions): LauncherController {
   let contentHeight = LAUNCHER_MIN_HEIGHT;
   let room = heightRoom(cursorWorkArea());
@@ -85,7 +91,9 @@ export function createLauncher({
   };
 
   const window = new BrowserWindow({
+    activate: !startHidden,
     frame: launcherFrame(cursorWorkArea(), contentHeight),
+    hidden: startHidden,
     rpc,
     title: "Conch",
     titleBarStyle: "hidden",
@@ -153,11 +161,48 @@ export function createLauncher({
   };
   renderTray();
 
+  const toggle = () => {
+    if (window.isVisible()) {
+      rpc.send.launcherToggle({});
+      return;
+    }
+    show();
+  };
+  const launcherHotkey = createLauncherHotkey({
+    accelerator: hotkey,
+    monitor: GlobalShortcut,
+    onPress: () => {
+      onHotkeyPressed();
+      toggle();
+    },
+    system: createSystemHotkey(),
+  });
+  // Only the event monitor needs Accessibility trust to see keys.
+  let waitingForTrust = false;
+  const trustMonitorWhenNeeded = (registration: HotkeyRegistration) => {
+    if (registration !== "monitor" || waitingForTrust) {
+      return;
+    }
+    const accessibility = createMacAccessibility();
+    if (accessibility) {
+      waitingForTrust = true;
+      requireAccessibility(accessibility, launcherHotkey.reregisterMonitor);
+    }
+  };
+
   const controller: LauncherController = {
+    changeHotkey: (accelerator) => {
+      const change = launcherHotkey.change(accelerator);
+      if (change.ok) {
+        trustMonitorWhenNeeded(change.registration);
+      }
+      return change;
+    },
     hide: () => {
       window.hide();
       releaseFocus();
     },
+    hotkeyAccelerator: () => launcherHotkey.current().accelerator,
     markRendererReady: navigation.markReady,
     navigate: (view) => {
       if (!window.isVisible()) {
@@ -165,6 +210,7 @@ export function createLauncher({
       }
       navigation.navigate(view);
     },
+    pauseHotkey: launcherHotkey.pause,
     resize: (height) => {
       const frame = resizedFrame(window.getFrame(), height, room);
       contentHeight = frame.height;
@@ -185,13 +231,7 @@ export function createLauncher({
     setTrayStatus,
     setTrayUpdate,
     show,
-    toggle: () => {
-      if (window.isVisible()) {
-        rpc.send.launcherToggle({});
-        return;
-      }
-      show();
-    },
+    toggle,
   };
 
   window.on("blur", () => {
@@ -207,26 +247,9 @@ export function createLauncher({
     }
   });
 
-  const onHotkey = () => {
-    onHotkeyPressed();
-    controller.toggle();
-  };
-  const registration = registerLauncherHotkey({
-    accelerator: hotkey,
-    monitor: GlobalShortcut,
-    onPress: onHotkey,
-    system: createSystemHotkey(),
-  });
+  const registration = launcherHotkey.start();
   console.info(`[launcher] hotkey ${hotkey}: ${registration}`);
-  // Only the event monitor needs Accessibility trust to see keys.
-  const accessibility =
-    registration === "monitor" ? createMacAccessibility() : null;
-  if (accessibility) {
-    requireAccessibility(accessibility, () => {
-      GlobalShortcut.unregister(hotkey);
-      GlobalShortcut.register(hotkey, onHotkey);
-    });
-  }
+  trustMonitorWhenNeeded(registration);
 
   tray.on("tray-clicked", (event) => {
     const action = trayActionOf(event);
@@ -249,6 +272,10 @@ export function createLauncher({
       }
       case "watches": {
         controller.navigate("watches");
+        break;
+      }
+      case "welcome": {
+        onOpenWelcome();
         break;
       }
       case "open-watched": {

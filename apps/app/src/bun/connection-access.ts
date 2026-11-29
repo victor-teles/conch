@@ -14,7 +14,7 @@ export const SQL_RUN_UNSUPPORTED_MESSAGE =
   "Running SQL works with SQL databases for now.";
 const DEFAULT_SCHEMAS = ["public", "main", "dbo", "default"];
 
-const connectionParams = (
+export const connectionParams = (
   connection: DatabaseConnection
 ): ConnectionParams => ({
   authSource: connection.authSource ?? null,
@@ -22,6 +22,9 @@ const connectionParams = (
   host: connection.host,
   password: connection.password,
   port: connection.port,
+  srv: connection.srv ?? null,
+  ssh: connection.ssh ?? null,
+  tls: connection.tls ?? null,
   trustServerCertificate: connection.trustServerCertificate ?? null,
   type: connection.type,
   username: connection.username,

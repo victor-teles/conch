@@ -35,7 +35,7 @@ To make the certificate value: `base64 -i DeveloperID.p12 | pbcopy`.
 ## Cut a release
 
 1. Make sure `main` is green.
-2. Add the changes to [CHANGELOG.md](CHANGELOG.md) under the new version.
+2. Add the changes to [CHANGELOG.md](CHANGELOG.md) under `## <version>` (for example `## 0.2.0`). A beta may leave them under `## Unreleased`. The release notes are that section, taken by `apps/app/scripts/release-notes.ts`; the workflow fails when there is none.
 3. Tag and push:
 
    ```bash
@@ -44,7 +44,7 @@ To make the certificate value: `base64 -i DeveloperID.p12 | pbcopy`.
    ```
 
 4. Watch the workflow. When it ends, the release page has `Conch_<version>_arm64.dmg` and `Conch_<version>_x64.dmg`.
-5. Edit the release notes on GitHub if the generated ones need it.
+5. Read the release notes on the release page. To fix them, change CHANGELOG.md and run `gh release edit <tag> --notes-file <file>` with the script's output.
 
 For a stable tag the workflow also commits the version into `apps/app/electrobun.config.ts` on `main` and updates the Homebrew cask.
 

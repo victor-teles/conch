@@ -299,6 +299,57 @@ describe("postgresPool.fetchSchema", () => {
     });
   });
 
+  it("reads table, view and column comments in the schema queries", async () => {
+    const { fakePool, query } = buildPool({
+      columns: {
+        rows: [
+          {
+            column_default: null,
+            column_name: "status",
+            comment: "1 new, 2 paid, 3 shipped",
+            data_type: "integer",
+            is_nullable: "NO",
+            is_pk: false,
+            table_name: "orders",
+          },
+          {
+            column_default: null,
+            column_name: "id",
+            comment: null,
+            data_type: "integer",
+            is_nullable: "NO",
+            is_pk: true,
+            table_name: "orders",
+          },
+        ],
+      },
+      relations: {
+        rows: [
+          {
+            comment: "one row per checkout",
+            kind: "r",
+            name: "orders",
+            row_estimate: "1",
+          },
+          { comment: "paid only", kind: "v", name: "paid_orders" },
+        ],
+      },
+    });
+    const pool = new PostgresPool(fakePool);
+    const result = await pool.fetchSchema("public");
+    const schema = must(result.schemas[0], "schemas[0]");
+    const orders = must(schema.tables[0], "tables[0]");
+
+    expect(query).toHaveBeenCalledTimes(4);
+    expect(String(query.mock.calls[0]?.[0])).toContain("obj_description");
+    expect(orders.comment).toBe("one row per checkout");
+    expect(orders.columns.map((c) => c.comment)).toStrictEqual([
+      "1 new, 2 paid, 3 shipped",
+      undefined,
+    ]);
+    expect(schema.views[0]?.comment).toBe("paid only");
+  });
+
   it("returns an empty schema when no relations exist", async () => {
     const { fakePool } = buildPool({});
     const pool = new PostgresPool(fakePool);
