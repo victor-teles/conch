@@ -1,0 +1,26 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "design-system-font",
+        "value": "mona sans variable",
+        "files": [
+          ".github/assets/banner.html"
+        ],
+        "createdAt": "2026-11-29T13:56:38.920Z",
+        "reason": "User confirmed Mona Sans for the banner UI; the launcher imports Mona Sans Variable in apps/app/src/mainview/index.css."
+      },
+      {
+        "rule": "design-system-font",
+        "value": "optima",
+        "files": [
+          ".github/assets/banner.html"
+        ],
+        "createdAt": "2026-11-29T13:57:17.901Z",
+        "reason": "User confirmed Optima Bold for the Conch wordmark when available; .github/brand/DESIGN-NOTES.md documents that face."
+      }
+    ]
+  }
+}

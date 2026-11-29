@@ -1,0 +1,50 @@
+# Keyboard shortcuts
+
+Conch is built for the keyboard. Press `Cmd + K` on any row to see what else it can do.
+
+## Launcher
+
+| Shortcut                 | Action                                             |
+| ------------------------ | -------------------------------------------------- |
+| `Option + Shift + Space` | Open or close the launcher (change it in Settings) |
+| `Up` / `Down`            | Move through the list                              |
+| `Enter`                  | Ask, run the widget, or open the board             |
+| `Tab`                    | Edit a widget's inputs before it runs              |
+| `Cmd + K`                | Actions for the selected row                       |
+| `Cmd + Y`                | Search every past question                         |
+| `>` / `#` / `@`          | Run SQL, browse tables, switch connection          |
+| `Cmd + ,`                | Settings                                           |
+| `Esc`                    | Go back, clear the field, then close               |
+
+## Answers
+
+| Shortcut          | Action                            |
+| ----------------- | --------------------------------- |
+| `Enter`           | Refine the answer in place        |
+| `Cmd + Enter`     | Ask a new question                |
+| `Cmd + number`    | Switch between the answer's views |
+| `Cmd + E`         | Show or hide the SQL              |
+| `Cmd + C`         | Copy the SQL                      |
+| `Cmd + S`         | Save as a widget                  |
+| `Cmd + Shift + S` | Save as a widget with inputs      |
+| `Esc`             | Stop a running answer             |
+
+## Boards
+
+| Shortcut                  | Action                                              |
+| ------------------------- | --------------------------------------------------- |
+| `Cmd + R`                 | Refresh every tile                                  |
+| `Cmd + E`                 | Enter or leave edit mode                            |
+| `Option + Left` / `Right` | Move the focused tile (edit mode)                   |
+| `Option + Up` / `Down`    | Make the focused tile larger or smaller (edit mode) |
+| `Esc`                     | Leave edit mode                                     |
+
+## Apps (experimental)
+
+| Shortcut          | Action                                                 |
+| ----------------- | ------------------------------------------------------ |
+| `Cmd + S`         | Review and save the app you just built (launcher)      |
+| `Cmd + R`         | Run every source again                                 |
+| `Cmd + E`         | Enter or leave edit mode (cards move like board tiles) |
+| `Cmd + Shift + E` | Change the app with a prompt                           |
+| `Esc`             | Discard a change in progress, or leave edit mode       |

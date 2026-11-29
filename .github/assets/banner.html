@@ -1,0 +1,339 @@
+<!doctype html>
+<!-- Render from the repository root: bun run apps/app/scripts/build-readme-banners.ts -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Conch · The database launcher for macOS</title>
+<style>
+  @font-face {
+    font-family: "Mona Sans Variable";
+    src: url("../../apps/app/node_modules/@fontsource-variable/mona-sans/files/mona-sans-latin-wght-normal.woff2") format("woff2");
+    font-weight: 200 900;
+  }
+  @font-face {
+    font-family: "JetBrains Mono Variable";
+    src: url("../../apps/app/node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2") format("woff2");
+    font-weight: 100 800;
+  }
+
+  /* Launcher surface, ink, and control tokens from packages/rpc/src/theme-builtins.ts. */
+  :root {
+    color-scheme: dark;
+    --canvas: #121212;
+    --wordmark: #f2f2f2;
+    --tile: #1e1e1e;
+    --brand: #fc4738;
+    --bar: #a3a3a3;
+    --panel: oklch(0.2 0 0 / 0.9);
+    --foreground: oklch(0.96 0 0);
+    --panel-muted: oklch(0.74 0 0);
+    --panel-border: oklch(1 0 0 / 0.1);
+    --panel-raised: oklch(0.29 0 0 / 0.88);
+    --row-hover: oklch(1 0 0 / 0.06);
+    --row-active: oklch(1 0 0 / 0.1);
+    --kbd: oklch(1 0 0 / 0.09);
+    --success-ink: oklch(0.8 0.13 145);
+    --mono: "JetBrains Mono Variable", ui-monospace, monospace;
+    background: var(--canvas);
+    color: var(--foreground);
+    font-family: "Mona Sans Variable", system-ui, sans-serif;
+    font-weight: 450;
+    -webkit-font-smoothing: antialiased;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      color-scheme: light;
+      --canvas: #f4f4f4;
+      --wordmark: #181818;
+      --tile: #eaeaea;
+      --brand: #e31510;
+      --bar: #676767;
+      --panel: oklch(0.985 0 0 / 0.9);
+      --foreground: oklch(0.21 0 0);
+      --panel-muted: oklch(0.43 0 0);
+      --panel-border: oklch(0.2 0 0 / 0.12);
+      --panel-raised: oklch(1 0 0 / 0.75);
+      --row-hover: oklch(0.2 0 0 / 0.05);
+      --row-active: oklch(0.2 0 0 / 0.09);
+      --kbd: oklch(0.2 0 0 / 0.07);
+      --success-ink: oklch(0.48 0.13 145);
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    width: 1280px;
+    min-height: 100vh;
+    display: grid;
+    place-items: center;
+  }
+  main {
+    display: grid;
+    grid-template-columns: 454px 622px;
+    gap: 52px;
+    align-items: center;
+  }
+  h1, h2, h3, p, figure { margin: 0; }
+
+  h1 {
+    display: flex;
+    align-items: center;
+    gap: 19px;
+    color: var(--wordmark);
+    font: 700 88px/1 Optima, "Mona Sans Variable", sans-serif;
+    letter-spacing: -0.045em;
+  }
+  .mark-tile {
+    display: grid;
+    place-items: center;
+    width: 79px;
+    height: 79px;
+    border: 1px solid var(--panel-border);
+    border-radius: 21px;
+    background: var(--tile);
+    color: var(--brand);
+  }
+  .mark-tile svg { width: 87px; height: 87px; margin: -5px; }
+  .tagline {
+    margin-top: 20px;
+    color: var(--panel-muted);
+    font-size: 28px;
+    line-height: 1.3;
+    letter-spacing: -0.03em;
+  }
+  .hotkey {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    margin-top: 27px;
+    padding: 6px;
+    border: 1px solid var(--panel-border);
+    border-radius: 9px;
+    background: var(--panel);
+  }
+  kbd {
+    display: inline-grid;
+    min-width: 1.65em;
+    justify-items: center;
+    padding: 0.14em 0.32em;
+    border-radius: 5px;
+    background: var(--kbd);
+    font: 500 14px/1.2 var(--mono);
+    color: var(--foreground);
+  }
+  .hotkey kbd { padding: 5px 8px; font-size: 18px; }
+  .hotkey .modifier { min-width: 33px; font: 500 18px/1.2 system-ui, sans-serif; }
+
+  .launcher {
+    overflow: hidden;
+    border: 1px solid var(--panel-border);
+    border-radius: 18px;
+    background: var(--panel);
+  }
+  .query-row, .sql-row, .answer-heading, .launcher-footer {
+    display: flex;
+    align-items: center;
+  }
+  .query-row { min-height: 67px; gap: 12px; padding: 0 17px; }
+  .connection {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 10px;
+    border-radius: 9px;
+    background: var(--row-hover);
+    font-size: 16px;
+    white-space: nowrap;
+  }
+  .query { font-size: 22px; letter-spacing: -0.018em; white-space: nowrap; }
+  .caret {
+    display: inline-block;
+    width: 1.5px;
+    height: 1.02em;
+    margin-left: 3px;
+    vertical-align: -0.12em;
+    background: var(--brand);
+  }
+  .run, .sql-icons { margin-left: auto; }
+  .run {
+    display: grid;
+    width: 32px;
+    height: 32px;
+    place-items: center;
+    border-radius: 8px;
+    background: var(--row-hover);
+    color: var(--panel-muted);
+  }
+  .icon {
+    flex: none;
+    width: 17px;
+    height: 17px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .sql-row {
+    min-height: 39px;
+    gap: 8px;
+    padding: 0 19px;
+    border-block: 1px solid var(--panel-border);
+    color: var(--panel-muted);
+    font-size: 16px;
+  }
+  .sql-row h2 { color: var(--foreground); font-size: inherit; font-weight: 600; }
+  .sql-row code { font: 500 15px/1.3 var(--mono); }
+  .sql-meta { display: flex; gap: 11px; margin-left: 5px; }
+  .sql-icons { display: flex; align-items: center; gap: 11px; }
+  .sql-icons .done { color: var(--success-ink); }
+
+  .answer { padding: 17px 19px 0; }
+  .answer-heading { justify-content: space-between; }
+  .answer-heading h3 { font-size: 22px; font-weight: 560; letter-spacing: -0.015em; }
+  .period { margin-top: 3px; color: var(--panel-muted); font-size: 15px; }
+  .view-toggle {
+    display: flex;
+    padding: 3px;
+    border: 1px solid var(--panel-border);
+    border-radius: 8px;
+    background: var(--row-hover);
+    color: var(--panel-muted);
+    font-size: 14px;
+  }
+  .view-toggle span { padding: 3px 9px; border-radius: 5px; }
+  .view-toggle [aria-current] { background: var(--row-active); color: var(--foreground); }
+
+  .chart {
+    display: grid;
+    grid-template-columns: 62px 1fr;
+    margin-top: 21px;
+    color: var(--panel-muted);
+    font: 450 16px/1.25 var(--mono);
+  }
+  .axis {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    margin-block: -0.625em;
+    padding-right: 12px;
+    text-align: right;
+  }
+  .plot { position: relative; height: 133px; }
+  .gridlines {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .gridlines span { border-top: 1px solid var(--panel-border); }
+  .bars, .regions { display: grid; grid-template-columns: repeat(4, 1fr); }
+  .bars { position: relative; height: 100%; align-items: end; justify-items: center; }
+  .bar { width: 65%; height: var(--height); background: var(--bar); border-radius: 3px 3px 0 0; }
+  .regions { grid-column: 2; margin-top: 8px; text-align: center; }
+
+  .launcher-footer {
+    justify-content: space-between;
+    margin-top: 20px;
+    padding: 0 9px 9px;
+    font-size: 16px;
+    color: var(--panel-muted);
+  }
+  .capsule {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border: 1px solid var(--panel-border);
+    border-radius: 999px;
+    background: var(--panel-raised);
+  }
+  .status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--success-ink); }
+  .action { display: flex; align-items: center; gap: 7px; }
+  .action:first-child { color: var(--foreground); }
+  .action + .action { padding-left: 9px; border-left: 1px solid var(--panel-border); }
+</style>
+</head>
+<body>
+<main>
+  <section aria-label="Conch">
+    <h1>
+      <span class="mark-tile" aria-hidden="true">
+        <!-- Shell path from .github/brand/conch-mark.svg. -->
+        <svg viewBox="0 0 1000 1000" fill="currentColor">
+          <path transform="translate(15 0)" d="M 600 390 C 610 310 590 235 530 235 C 430 230 280 315 230 440 C 180 560 195 650 260 715 C 340 800 460 800 540 770 C 610 745 660 715 760 740 C 765 742 768 738 763 732 C 710 680 708 625 690 570 C 665 475 600 420 515 420 C 430 420 365 455 350 525 C 335 595 385 640 445 650 C 500 660 530 620 530 585 C 530 550 500 535 475 545 C 450 553 445 580 465 590 C 430 610 400 575 410 545 C 425 495 485 488 530 515 C 590 550 570 625 530 660 C 470 710 370 700 325 640 C 270 570 300 500 350 445 C 420 375 515 350 600 390 Z"/>
+        </svg>
+      </span>
+      Conch
+    </h1>
+    <p class="tagline">The database launcher for macOS</p>
+    <div class="hotkey" aria-label="Option Shift Space">
+      <kbd class="modifier">⌥</kbd><kbd class="modifier">⇧</kbd><kbd>Space</kbd>
+    </div>
+  </section>
+
+  <section class="launcher" aria-label="Example Conch answer">
+    <header class="query-row">
+      <span class="connection">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18M9 9v12"/>
+        </svg>
+        Sample Store
+      </span>
+      <p class="query">revenue by region last quarter<span class="caret" aria-hidden="true"></span></p>
+      <span class="run" aria-hidden="true">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M20 4v7a4 4 0 0 1-4 4H4m0 0 5-5m-5 5 5 5"/></svg>
+      </span>
+    </header>
+
+    <div class="sql-row">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+        <ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14a8 3 0 0 0 16 0V5M4 12a8 3 0 0 0 16 0"/>
+      </svg>
+      <h2>Generated <code>SQL</code></h2>
+      <span class="sql-meta"><span>SQLite</span><span>4 rows</span><span>12ms</span></span>
+      <span class="sql-icons" aria-hidden="true">
+        <svg class="icon done" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg>
+        <svg class="icon" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>
+        <svg class="icon" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>
+      </span>
+    </div>
+
+    <section class="answer" aria-labelledby="answer-title">
+      <div class="answer-heading">
+        <div>
+          <h3 id="answer-title">Revenue by region</h3>
+          <p class="period">Last quarter</p>
+        </div>
+        <div class="view-toggle" aria-label="View">
+          <span aria-current="true">Bar</span><span>Table</span>
+        </div>
+      </div>
+      <figure class="chart" role="img" aria-label="Last-quarter revenue: West 128,000 dollars, East 105,000, Central 67,000, and South 38,000.">
+        <div class="axis" aria-hidden="true"><span>$150k</span><span>$100k</span><span>$50k</span><span>$0</span></div>
+        <div class="plot" aria-hidden="true">
+          <div class="gridlines"><span></span><span></span><span></span><span></span></div>
+          <div class="bars">
+            <span class="bar" style="--height: 85.33%"></span>
+            <span class="bar" style="--height: 70%"></span>
+            <span class="bar" style="--height: 44.67%"></span>
+            <span class="bar" style="--height: 25.33%"></span>
+          </div>
+        </div>
+        <div class="regions" aria-hidden="true"><span>West</span><span>East</span><span>Central</span><span>South</span></div>
+      </figure>
+    </section>
+
+    <footer class="launcher-footer">
+      <div class="capsule"><span class="status-dot" aria-hidden="true"></span>Sample Store</div>
+      <div class="capsule">
+        <span class="action">Refine <kbd>↵</kbd></span>
+        <span class="action">Actions <kbd>⌘K</kbd></span>
+      </div>
+    </footer>
+  </section>
+</main>
+</body>
+</html>
