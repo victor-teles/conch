@@ -6,20 +6,42 @@ import type {
 } from "@conch/core";
 import type { config as MssqlConfig, ConnectionPool } from "mssql";
 
+import { DbError } from "@conch/core";
 import { ConnectionPool as MssqlConnectionPool } from "mssql";
+import { isIP } from "node:net";
 
 import { mapMssqlError, MssqlPool } from "./pool.ts";
 
 const CONNECT_TIMEOUT_MS = 10_000;
 
+const UNCHECKED_SERVER_NAME = "sqlserver";
+
+// TLS refuses an IP address as the server name, so a server reached by address
+// needs another one. Nothing checks it when the certificate is trusted as is.
+function tlsServerName(params: ConnectionParams, isTrusted: boolean): string {
+  const name = params.tlsServerName || params.host;
+  if (!isIP(name)) {
+    return name;
+  }
+  if (isTrusted) {
+    return UNCHECKED_SERVER_NAME;
+  }
+  throw new DbError(
+    "TLS_NAME_REQUIRED",
+    "Checking the server's certificate needs its host name, not an IP address. Enter the host name, or turn on Trust server certificate."
+  );
+}
+
 function buildConfig(params: ConnectionParams, appName: string): MssqlConfig {
+  const trustServerCertificate = params.trustServerCertificate ?? true;
   return {
     connectionTimeout: CONNECT_TIMEOUT_MS,
     database: params.database,
     options: {
       appName,
       encrypt: true,
-      trustServerCertificate: params.trustServerCertificate ?? true,
+      serverName: tlsServerName(params, trustServerCertificate),
+      trustServerCertificate,
     },
     password: params.password,
     port: params.port,
@@ -31,7 +53,12 @@ function buildConfig(params: ConnectionParams, appName: string): MssqlConfig {
 
 function openPool(params: ConnectionParams, appName: string): ConnectionPool {
   try {
-    return new MssqlConnectionPool(buildConfig(params, appName));
+    const pool = new MssqlConnectionPool(buildConfig(params, appName));
+    // An "error" event nobody listens to ends the process.
+    pool.on("error", (error: Error) => {
+      console.warn(`[${appName}] connection dropped: ${error.message}`);
+    });
+    return pool;
   } catch (error) {
     throw mapMssqlError(error);
   }

@@ -24,6 +24,7 @@ interface FakeStatement {
   columnNames: string[];
   columnTypes: (string | null)[];
   all: ReturnType<typeof vi.fn>;
+  safeIntegers: ReturnType<typeof vi.fn>;
   values: ReturnType<typeof vi.fn>;
   get: ReturnType<typeof vi.fn>;
   run: ReturnType<typeof vi.fn>;
@@ -90,6 +91,7 @@ const buildStatement = (fix?: QueryFixture): FakeStatement => {
       }
       return f.changes ?? { changes: 0, lastInsertRowid: 0 };
     }),
+    safeIntegers: vi.fn(),
     values: vi.fn(() => {
       if (f.throws) {
         throw f.throws;
@@ -421,6 +423,18 @@ describe("sqlitePool > execute", () => {
     expect(r.rows).toStrictEqual([]);
     expect(r.rowCount).toBe(4);
     expect(r.isTruncated).toBeFalsy();
+  });
+
+  it("reads integers exactly and writes binary as hexadecimal", async () => {
+    const { pool } = buildPool({
+      arbitrary: {
+        columnNames: ["n", "bytes"],
+        columnTypes: ["INTEGER", "BLOB"],
+        rows: [[5n, new Uint8Array([171, 1])]],
+      },
+    });
+    const r = tabular(await pool.execute("SELECT …", 10, null, abort()));
+    expect(r.rows).toStrictEqual([[5, "0xab01"]]);
   });
 
   it("coerces bigint cell values to strings", async () => {

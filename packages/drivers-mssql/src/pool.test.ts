@@ -32,6 +32,11 @@ interface QueryFixture {
   throws?: Error;
 }
 
+interface ArrayFixture {
+  columns: { name: string; type: () => unknown }[];
+  recordset: unknown[][];
+}
+
 interface Fixtures {
   version?: { value: string | null };
   databases?: { rows: { name: string }[] };
@@ -39,7 +44,7 @@ interface Fixtures {
   columns?: QueryFixture;
   indexes?: QueryFixture;
   foreignKeys?: QueryFixture;
-  arbitrary?: QueryFixture;
+  arbitrary?: ArrayFixture;
 }
 
 const buildResult = (fix?: QueryFixture): IResult<unknown> => {
@@ -54,6 +59,20 @@ const buildResult = (fix?: QueryFixture): IResult<unknown> => {
     rowsAffected: f.rowsAffected ?? [recordset.length],
   };
 };
+
+const intColumn = (name: string) => ({
+  name,
+  type: () => ({ type: { declaration: "int" } }),
+});
+
+const buildArrayResult = (fix?: ArrayFixture): IResult<unknown> =>
+  ({
+    columns: [fix?.columns ?? []],
+    output: {},
+    recordset: fix?.recordset ?? [],
+    recordsets: [],
+    rowsAffected: [fix?.recordset.length ?? 0],
+  }) as unknown as IResult<unknown>;
 
 const buildPool = (fixtures: Fixtures = {}) => {
   const dispatch = (sql: string): IResult<unknown> => {
@@ -77,7 +96,7 @@ const buildPool = (fixtures: Fixtures = {}) => {
     if (/sys\.foreign_keys/i.test(sql)) {
       return buildResult(fixtures.foreignKeys);
     }
-    return buildResult(fixtures.arbitrary);
+    return buildArrayResult(fixtures.arbitrary);
   };
 
   const queryImpl = (sql: string): Promise<IResult<unknown>> => {
@@ -163,12 +182,22 @@ describe("mssqlPool > metadata", () => {
   });
 });
 
+const ordersColumn = (schema: string, column: string) => ({
+  COLUMN_DEFAULT: null,
+  COLUMN_NAME: column,
+  DATA_TYPE: "int",
+  IS_NULLABLE: "NO",
+  IS_PRIMARY_KEY: 0,
+  TABLE_NAME: "orders",
+  TABLE_SCHEMA: schema,
+});
+
 describe("mssqlPool > fetchSchema", () => {
   it("returns an empty schema when no relations exist", async () => {
     const { mssqlPool } = buildPool({});
     const r = await mssqlPool.fetchSchema("appdb");
     expect(r).toStrictEqual({
-      schemas: [{ name: "appdb", tables: [], views: [] }],
+      schemas: [],
     });
   });
 
@@ -176,9 +205,21 @@ describe("mssqlPool > fetchSchema", () => {
     const { mssqlPool } = buildPool({
       relations: {
         recordset: [
-          { TABLE_NAME: "users", TABLE_TYPE: "BASE TABLE" },
-          { TABLE_NAME: "active_users", TABLE_TYPE: "VIEW" },
-          { TABLE_NAME: "orders", TABLE_TYPE: "BASE TABLE" },
+          {
+            TABLE_NAME: "users",
+            TABLE_SCHEMA: "dbo",
+            TABLE_TYPE: "BASE TABLE",
+          },
+          {
+            TABLE_NAME: "active_users",
+            TABLE_SCHEMA: "dbo",
+            TABLE_TYPE: "VIEW",
+          },
+          {
+            TABLE_NAME: "orders",
+            TABLE_SCHEMA: "dbo",
+            TABLE_TYPE: "BASE TABLE",
+          },
         ],
       },
     });
@@ -199,6 +240,7 @@ describe("mssqlPool > fetchSchema", () => {
             IS_NULLABLE: "NO",
             IS_PRIMARY_KEY: 1,
             TABLE_NAME: "users",
+            TABLE_SCHEMA: "dbo",
           },
           {
             COLUMN_DEFAULT: null,
@@ -207,11 +249,18 @@ describe("mssqlPool > fetchSchema", () => {
             IS_NULLABLE: "YES",
             IS_PRIMARY_KEY: 0,
             TABLE_NAME: "users",
+            TABLE_SCHEMA: "dbo",
           },
         ],
       },
       relations: {
-        recordset: [{ TABLE_NAME: "users", TABLE_TYPE: "BASE TABLE" }],
+        recordset: [
+          {
+            TABLE_NAME: "users",
+            TABLE_SCHEMA: "dbo",
+            TABLE_TYPE: "BASE TABLE",
+          },
+        ],
       },
     });
     const r = await mssqlPool.fetchSchema("appdb");
@@ -244,6 +293,7 @@ describe("mssqlPool > fetchSchema", () => {
             IS_UNIQUE: 1,
             KEY_ORDINAL: 1,
             TABLE_NAME: "users",
+            TABLE_SCHEMA: "dbo",
           },
           {
             COLUMN_NAME: "tenant_id",
@@ -251,6 +301,7 @@ describe("mssqlPool > fetchSchema", () => {
             IS_UNIQUE: 0,
             KEY_ORDINAL: 1,
             TABLE_NAME: "users",
+            TABLE_SCHEMA: "dbo",
           },
           {
             COLUMN_NAME: "status",
@@ -258,11 +309,18 @@ describe("mssqlPool > fetchSchema", () => {
             IS_UNIQUE: 0,
             KEY_ORDINAL: 2,
             TABLE_NAME: "users",
+            TABLE_SCHEMA: "dbo",
           },
         ],
       },
       relations: {
-        recordset: [{ TABLE_NAME: "users", TABLE_TYPE: "BASE TABLE" }],
+        recordset: [
+          {
+            TABLE_NAME: "users",
+            TABLE_SCHEMA: "dbo",
+            TABLE_TYPE: "BASE TABLE",
+          },
+        ],
       },
     });
     const r = await mssqlPool.fetchSchema("appdb");
@@ -287,7 +345,9 @@ describe("mssqlPool > fetchSchema", () => {
             ORDINAL: 1,
             REFERENCED_COLUMN_NAME: "id",
             REFERENCED_TABLE_NAME: "tenants",
+            REFERENCED_TABLE_SCHEMA: "dbo",
             TABLE_NAME: "orders",
+            TABLE_SCHEMA: "dbo",
           },
           {
             COLUMN_NAME: "user_id",
@@ -295,12 +355,20 @@ describe("mssqlPool > fetchSchema", () => {
             ORDINAL: 2,
             REFERENCED_COLUMN_NAME: "user_id",
             REFERENCED_TABLE_NAME: "tenants",
+            REFERENCED_TABLE_SCHEMA: "dbo",
             TABLE_NAME: "orders",
+            TABLE_SCHEMA: "dbo",
           },
         ],
       },
       relations: {
-        recordset: [{ TABLE_NAME: "orders", TABLE_TYPE: "BASE TABLE" }],
+        recordset: [
+          {
+            TABLE_NAME: "orders",
+            TABLE_SCHEMA: "dbo",
+            TABLE_TYPE: "BASE TABLE",
+          },
+        ],
       },
     });
     const r = await mssqlPool.fetchSchema("appdb");
@@ -312,6 +380,46 @@ describe("mssqlPool > fetchSchema", () => {
         referencedColumns: ["id", "user_id"],
         referencedTable: "tenants",
       },
+    ]);
+  });
+
+  it("keeps same-named tables of two SQL schemas apart", async () => {
+    const { mssqlPool } = buildPool({
+      columns: {
+        recordset: [ordersColumn("dbo", "id"), ordersColumn("sales", "region")],
+      },
+      foreignKeys: {
+        recordset: [
+          {
+            COLUMN_NAME: "region",
+            CONSTRAINT_NAME: "fk_region",
+            ORDINAL: 1,
+            REFERENCED_COLUMN_NAME: "id",
+            REFERENCED_TABLE_NAME: "regions",
+            REFERENCED_TABLE_SCHEMA: "dbo",
+            TABLE_NAME: "orders",
+            TABLE_SCHEMA: "sales",
+          },
+        ],
+      },
+      relations: {
+        recordset: ["dbo", "sales"].map((schema) => ({
+          TABLE_NAME: "orders",
+          TABLE_SCHEMA: schema,
+          TABLE_TYPE: "BASE TABLE",
+        })),
+      },
+    });
+    const { schemas } = await mssqlPool.fetchSchema("appdb");
+    expect(
+      schemas.map((schema) => [
+        schema.name,
+        schema.tables[0]?.columns.map((column) => column.name),
+        schema.tables[0]?.foreignKeys.map((key) => key.referencedTable),
+      ])
+    ).toStrictEqual([
+      ["dbo", ["id"], []],
+      ["sales", ["region"], ["dbo.regions"]],
     ]);
   });
 
@@ -338,19 +446,8 @@ describe("mssqlPool > execute", () => {
   it("returns rows and column metadata for a SELECT", async () => {
     const { mssqlPool } = buildPool({
       arbitrary: {
-        columns: {
-          n: {
-            caseSensitive: false,
-            identity: false,
-            index: 0,
-            length: 4,
-            name: "n",
-            nullable: false,
-            readOnly: false,
-            type: () => ({ type: { declaration: "int" } as never }),
-          },
-        } as unknown as IColumnMetadata,
-        recordset: [{ n: 1 }],
+        columns: [intColumn("n")],
+        recordset: [[1]],
       },
     });
     const r = tabular(
@@ -362,22 +459,26 @@ describe("mssqlPool > execute", () => {
     expect(r.rowCount).toBe(1);
   });
 
+  it("keeps two columns with the same name apart", async () => {
+    const { fakeRequest, mssqlPool } = buildPool({
+      arbitrary: {
+        columns: [intColumn("id"), intColumn("id")],
+        recordset: [[1, 7]],
+      },
+    });
+    const r = tabular(
+      await mssqlPool.execute("SELECT a.id, b.id …", 10, null, abort())
+    );
+    expect(fakeRequest).toMatchObject({ arrayRowMode: true });
+    expect(r.columns.map((column) => column.name)).toStrictEqual(["id", "id"]);
+    expect(r.rows).toStrictEqual([[1, 7]]);
+  });
+
   it("truncates rows past maxRows and flags isTruncated", async () => {
     const { mssqlPool } = buildPool({
       arbitrary: {
-        columns: {
-          v: {
-            caseSensitive: false,
-            identity: false,
-            index: 0,
-            length: 4,
-            name: "v",
-            nullable: false,
-            readOnly: false,
-            type: () => ({ type: { declaration: "int" } as never }),
-          },
-        } as unknown as IColumnMetadata,
-        recordset: [{ v: 1 }, { v: 2 }, { v: 3 }, { v: 4 }, { v: 5 }],
+        columns: [intColumn("v")],
+        recordset: [[1], [2], [3], [4], [5]],
       },
     });
     const r = tabular(
@@ -408,7 +509,7 @@ describe("mssqlPool > execute", () => {
   it("issues USE [schema] when schema is provided", async () => {
     const { mssqlPool, fakeRequest } = buildPool({
       arbitrary: {
-        columns: {} as unknown as IColumnMetadata,
+        columns: [],
         recordset: [],
       },
     });

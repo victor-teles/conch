@@ -39,7 +39,7 @@ describe("mssqlPool.execute read-only", () => {
       readOnly: true,
     });
     expect(batches).toStrictEqual([
-      "BEGIN TRANSACTION;\nselect 1 as n\n;\nIF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;",
+      "SET XACT_ABORT ON;\nBEGIN TRANSACTION;\nselect 1 as n\n;\nIF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;",
     ]);
   });
 
@@ -49,6 +49,7 @@ describe("mssqlPool.execute read-only", () => {
       readOnly: true,
     });
     expect(batches[0]?.split("\n")).toStrictEqual([
+      "SET XACT_ABORT ON;",
       "BEGIN TRANSACTION;",
       "select 1 -- note",
       ";",
@@ -76,7 +77,7 @@ describe("mssqlPool.execute params", () => {
       ["p2", 42],
     ]);
     expect(batches).toStrictEqual([
-      `BEGIN TRANSACTION;\n${sql}\n;\nIF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;`,
+      `SET XACT_ABORT ON;\nBEGIN TRANSACTION;\n${sql}\n;\nIF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;`,
     ]);
   });
 

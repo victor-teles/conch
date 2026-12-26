@@ -1,5 +1,6 @@
 import type { ConnectionParams } from "@conch/core";
 import type * as DuckdbApi from "@duckdb/node-api";
+import type * as NodeFs from "node:fs";
 
 import { DbError } from "@conch/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -13,6 +14,13 @@ vi.mock<typeof DuckdbApi>(
       DuckDBInstance: { create: createMock },
     }) as unknown as typeof DuckdbApi
 );
+
+const existsMock = vi.hoisted(() => vi.fn(() => true));
+
+vi.mock(import("node:fs"), async (importOriginal) => {
+  const original = await importOriginal();
+  return { ...original, existsSync: existsMock } as unknown as typeof NodeFs;
+});
 
 const { DuckdbDriver, resolvePath } = await import("./driver.ts");
 const { DuckdbPool } = await import("./pool.ts");
@@ -150,6 +158,34 @@ describe("duckdbDriver.testConnection", () => {
     }
     expect(caught).toBeInstanceOf(DbError);
     expect((caught as DbError).message).toBe("cannot open file");
+  });
+});
+
+describe("duckdbDriver file paths", () => {
+  beforeEach(() => {
+    createMock.mockReset();
+    existsMock.mockReturnValue(false);
+  });
+
+  afterEach(() => {
+    existsMock.mockReturnValue(true);
+  });
+
+  it("refuses a path with no file instead of creating one", async () => {
+    await expect(
+      new DuckdbDriver().connect("id", params({ database: "/tmp/typo.db" }))
+    ).rejects.toMatchObject({
+      code: "FILE_NOT_FOUND",
+      message: "There is no database file at /tmp/typo.db.",
+    });
+    expect(createMock).not.toHaveBeenCalled();
+  });
+
+  it.each([":memory:", "md:shop"])("opens %s without a file", async (path) => {
+    const fake = buildFakeConnection();
+    createMock.mockResolvedValue(buildFakeInstance(fake.conn));
+    await new DuckdbDriver().connect("id", params({ database: path }));
+    expect(createMock).toHaveBeenCalledOnce();
   });
 });
 

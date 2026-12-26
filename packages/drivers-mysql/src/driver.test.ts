@@ -33,7 +33,7 @@ describe("mysql driver", () => {
         bigNumberStrings: true,
         connectTimeout: 10_000,
         database: "app",
-        dateStrings: false,
+        dateStrings: true,
         decimalNumbers: false,
         host: "aws.connect.psdb.cloud",
         multipleStatements: false,

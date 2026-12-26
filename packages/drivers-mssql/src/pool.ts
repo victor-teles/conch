@@ -12,13 +12,13 @@ import type {
   IndexItem,
   Pool,
   SchemaInfo,
+  SchemaItem,
   TableItem,
   ViewItem,
 } from "@conch/core";
 import type {
   ConnectionPool,
   IColumnMetadata,
-  IResult,
   ISqlType,
   Request as MssqlRequest,
 } from "mssql";
@@ -29,6 +29,8 @@ import {
   validateSchemaName,
   WRITE_STATEMENT_TIMEOUT_MS,
 } from "@conch/core";
+
+import { exactValue } from "./exact-value.ts";
 
 const POOL_CLOSED = new DbError("POOL_CLOSED", "MSSQL pool is closed");
 
@@ -53,11 +55,13 @@ export function mapMssqlError(err: unknown): DbError {
 }
 
 interface RelationRow {
+  TABLE_SCHEMA: string;
   TABLE_NAME: string;
   TABLE_TYPE: string;
 }
 
 interface ColumnRow {
+  TABLE_SCHEMA: string;
   TABLE_NAME: string;
   COLUMN_NAME: string;
   DATA_TYPE: string;
@@ -67,6 +71,7 @@ interface ColumnRow {
 }
 
 interface IndexRow {
+  TABLE_SCHEMA: string;
   TABLE_NAME: string;
   INDEX_NAME: string;
   IS_UNIQUE: number | boolean;
@@ -75,10 +80,12 @@ interface IndexRow {
 }
 
 interface ForeignKeyRow {
+  TABLE_SCHEMA: string;
   TABLE_NAME: string;
   CONSTRAINT_NAME: string;
   ORDINAL: number;
   COLUMN_NAME: string;
+  REFERENCED_TABLE_SCHEMA: string;
   REFERENCED_TABLE_NAME: string;
   REFERENCED_COLUMN_NAME: string;
 }
@@ -94,18 +101,25 @@ function typeNameOf(meta: IColumnMetadata[string]): string {
   return "";
 }
 
-function metadataToColumns(metadata: IColumnMetadata): ColumnInfo[] {
-  const entries = Object.values(metadata) as IColumnMetadata[string][];
-  entries.sort((a, b) => a.index - b.index);
-  return entries.map((m) => ({ name: m.name, typeName: typeNameOf(m) }));
+type ColumnMetadata = IColumnMetadata[string];
+
+// With `arrayRowMode` each row is an array, so two columns with the same name
+// stay two columns. The library's types do not describe that shape.
+interface ArrayResult {
+  columns?: ColumnMetadata[][];
+  recordset?: unknown[][];
+  rowsAffected?: number[];
 }
 
-function recordToRow(
-  row: Record<string, unknown>,
-  columns: ColumnInfo[]
-): unknown[] {
-  return columns.map((c) => row[c.name] ?? null);
-}
+const toColumnInfo = (meta: ColumnMetadata): ColumnInfo => ({
+  name: meta.name,
+  typeName: typeNameOf(meta),
+});
+
+const toRow = (row: unknown[], columns: ColumnInfo[]): unknown[] =>
+  columns.map((column, index) =>
+    exactValue(row[index] ?? null, column.typeName)
+  );
 
 function isYes(value: unknown): boolean {
   if (typeof value === "string") {
@@ -176,13 +190,9 @@ export class MssqlPool implements Pool, GuardedWrite {
         fetchIndexes(pool, database),
         fetchForeignKeys(pool, database),
       ]);
-      const { tables, views } = buildSchemaItems(
-        relations,
-        columns,
-        indexes,
-        foreignKeys
-      );
-      return { schemas: [{ name: database, tables, views }] };
+      return {
+        schemas: buildSchemaItems(relations, columns, indexes, foreignKeys),
+      };
     } catch (error) {
       throw mapMssqlError(error);
     }
@@ -218,10 +228,11 @@ export class MssqlPool implements Pool, GuardedWrite {
         await request.query(`USE ${quoteIdentifier(schema)}`);
       }
       bindParams(request, options.params);
-      const result = await request.query(
+      request.arrayRowMode = true;
+      const result: unknown = await request.query(
         options.readOnly ? inRolledBackTransaction(sql) : sql
       );
-      return shapeExecuteResult(result, maxRows);
+      return shapeExecuteResult(result as ArrayResult, maxRows);
     } catch (error) {
       if (signal.aborted) {
         throw signal.reason instanceof DbError
@@ -323,19 +334,18 @@ export class MssqlPool implements Pool, GuardedWrite {
   }
 }
 
-// SQL Server has no read-only transactions; one batch keeps BEGIN and ROLLBACK on one connection.
+// SQL Server has no read-only transactions; one batch keeps BEGIN and ROLLBACK
+// on one connection, and XACT_ABORT rolls back when the statement fails.
 function inRolledBackTransaction(sql: string): string {
   const statement = sql.trim().replace(/;[\s;]*$/, "");
-  return `BEGIN TRANSACTION;\n${statement}\n;\nIF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;`;
+  return `SET XACT_ABORT ON;\nBEGIN TRANSACTION;\n${statement}\n;\nIF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;`;
 }
 
 function shapeExecuteResult(
-  result: IResult<unknown>,
+  result: ArrayResult,
   maxRows: number
 ): ExecuteResult {
-  const recordset = result.recordset as
-    | (Record<string, unknown>[] & { columns?: IColumnMetadata })
-    | undefined;
+  const { recordset } = result;
   if (!recordset) {
     const totalAffected = (result.rowsAffected ?? []).reduce(
       (sum, n) => sum + n,
@@ -350,16 +360,12 @@ function shapeExecuteResult(
       rows: [],
     };
   }
-  const columns = recordset.columns
-    ? metadataToColumns(recordset.columns)
-    : Object.keys(recordset[0] ?? {}).map((name) => ({ name, typeName: "" }));
-  const isTruncated = recordset.length > maxRows;
-  const trimmed = isTruncated ? recordset.slice(0, maxRows) : recordset;
-  const rows = trimmed.map((row) => recordToRow(row, columns));
+  const columns = (result.columns?.[0] ?? []).map(toColumnInfo);
+  const rows = recordset.slice(0, maxRows).map((row) => toRow(row, columns));
   return {
     columns,
     executionTimeMs: 0,
-    isTruncated,
+    isTruncated: recordset.length > maxRows,
     resultType: "tabular",
     rowCount: rows.length,
     rows,
@@ -371,9 +377,9 @@ async function fetchRelations(
   database: string
 ): Promise<RelationRow[]> {
   const r = await pool.query(
-    `SELECT TABLE_NAME, TABLE_TYPE
+    `SELECT TABLE_SCHEMA, TABLE_NAME, TABLE_TYPE
      FROM ${quoteIdentifier(database)}.INFORMATION_SCHEMA.TABLES
-     ORDER BY TABLE_NAME`
+     ORDER BY TABLE_SCHEMA, TABLE_NAME`
   );
   return (r.recordset ?? []) as unknown as RelationRow[];
 }
@@ -384,19 +390,22 @@ async function fetchColumns(
 ): Promise<ColumnRow[]> {
   const dbName = quoteIdentifier(database);
   const r = await pool.query(
-    `SELECT c.TABLE_NAME, c.COLUMN_NAME, c.DATA_TYPE, c.IS_NULLABLE,
-            c.COLUMN_DEFAULT,
+    `SELECT c.TABLE_SCHEMA, c.TABLE_NAME, c.COLUMN_NAME, c.DATA_TYPE,
+            c.IS_NULLABLE, c.COLUMN_DEFAULT,
             CASE WHEN pk.COLUMN_NAME IS NULL THEN 0 ELSE 1 END AS IS_PRIMARY_KEY
      FROM ${dbName}.INFORMATION_SCHEMA.COLUMNS c
      LEFT JOIN (
-       SELECT kcu.TABLE_NAME, kcu.COLUMN_NAME
+       SELECT kcu.TABLE_SCHEMA, kcu.TABLE_NAME, kcu.COLUMN_NAME
        FROM ${dbName}.INFORMATION_SCHEMA.TABLE_CONSTRAINTS tc
        JOIN ${dbName}.INFORMATION_SCHEMA.KEY_COLUMN_USAGE kcu
-         ON tc.CONSTRAINT_NAME = kcu.CONSTRAINT_NAME
+         ON tc.CONSTRAINT_SCHEMA = kcu.CONSTRAINT_SCHEMA
+         AND tc.CONSTRAINT_NAME = kcu.CONSTRAINT_NAME
        WHERE tc.CONSTRAINT_TYPE = 'PRIMARY KEY'
      ) pk
-       ON pk.TABLE_NAME = c.TABLE_NAME AND pk.COLUMN_NAME = c.COLUMN_NAME
-     ORDER BY c.TABLE_NAME, c.ORDINAL_POSITION`
+       ON pk.TABLE_SCHEMA = c.TABLE_SCHEMA
+       AND pk.TABLE_NAME = c.TABLE_NAME
+       AND pk.COLUMN_NAME = c.COLUMN_NAME
+     ORDER BY c.TABLE_SCHEMA, c.TABLE_NAME, c.ORDINAL_POSITION`
   );
   return (r.recordset ?? []) as unknown as ColumnRow[];
 }
@@ -407,7 +416,8 @@ async function fetchIndexes(
 ): Promise<IndexRow[]> {
   const dbName = quoteIdentifier(database);
   const r = await pool.query(
-    `SELECT t.name AS TABLE_NAME, i.name AS INDEX_NAME, i.is_unique AS IS_UNIQUE,
+    `SELECT s.name AS TABLE_SCHEMA, t.name AS TABLE_NAME,
+            i.name AS INDEX_NAME, i.is_unique AS IS_UNIQUE,
             c.name AS COLUMN_NAME, ic.key_ordinal AS KEY_ORDINAL
      FROM ${dbName}.sys.indexes i
      JOIN ${dbName}.sys.index_columns ic
@@ -415,8 +425,9 @@ async function fetchIndexes(
      JOIN ${dbName}.sys.columns c
        ON ic.object_id = c.object_id AND ic.column_id = c.column_id
      JOIN ${dbName}.sys.tables t ON i.object_id = t.object_id
+     JOIN ${dbName}.sys.schemas s ON t.schema_id = s.schema_id
      WHERE i.is_primary_key = 0 AND i.is_hypothetical = 0 AND i.name IS NOT NULL
-     ORDER BY t.name, i.name, ic.key_ordinal`
+     ORDER BY s.name, t.name, i.name, ic.key_ordinal`
   );
   return (r.recordset ?? []) as unknown as IndexRow[];
 }
@@ -427,57 +438,66 @@ async function fetchForeignKeys(
 ): Promise<ForeignKeyRow[]> {
   const dbName = quoteIdentifier(database);
   const r = await pool.query(
-    `SELECT t.name AS TABLE_NAME, fk.name AS CONSTRAINT_NAME,
+    `SELECT s.name AS TABLE_SCHEMA, t.name AS TABLE_NAME,
+            fk.name AS CONSTRAINT_NAME,
             fkc.constraint_column_id AS ORDINAL,
             c.name AS COLUMN_NAME,
+            rs.name AS REFERENCED_TABLE_SCHEMA,
             rt.name AS REFERENCED_TABLE_NAME,
             rc.name AS REFERENCED_COLUMN_NAME
      FROM ${dbName}.sys.foreign_keys fk
      JOIN ${dbName}.sys.foreign_key_columns fkc
        ON fk.object_id = fkc.constraint_object_id
      JOIN ${dbName}.sys.tables t ON fk.parent_object_id = t.object_id
+     JOIN ${dbName}.sys.schemas s ON t.schema_id = s.schema_id
      JOIN ${dbName}.sys.columns c
        ON fkc.parent_object_id = c.object_id
        AND fkc.parent_column_id = c.column_id
      JOIN ${dbName}.sys.tables rt ON fk.referenced_object_id = rt.object_id
+     JOIN ${dbName}.sys.schemas rs ON rt.schema_id = rs.schema_id
      JOIN ${dbName}.sys.columns rc
        ON fkc.referenced_object_id = rc.object_id
        AND fkc.referenced_column_id = rc.column_id
-     ORDER BY t.name, fk.name, fkc.constraint_column_id`
+     ORDER BY s.name, t.name, fk.name, fkc.constraint_column_id`
   );
   return (r.recordset ?? []) as unknown as ForeignKeyRow[];
 }
+
+const tableKey = (row: { TABLE_SCHEMA: string; TABLE_NAME: string }): string =>
+  JSON.stringify([row.TABLE_SCHEMA, row.TABLE_NAME]);
 
 function buildSchemaItems(
   relations: RelationRow[],
   columns: ColumnRow[],
   indexes: IndexRow[],
   foreignKeys: ForeignKeyRow[]
-): { tables: TableItem[]; views: ViewItem[] } {
-  const colsByTable = groupBy(columns, (c) => c.TABLE_NAME);
-  const idxByTable = groupBy(indexes, (i) => i.TABLE_NAME);
-  const fksByTable = groupBy(foreignKeys, (f) => f.TABLE_NAME);
-
-  const tables: TableItem[] = [];
-  const views: ViewItem[] = [];
-  for (const rel of relations) {
-    const tableColumns = (colsByTable.get(rel.TABLE_NAME) ?? []).map(
-      toColumnDetail
-    );
-    if (rel.TABLE_TYPE === "VIEW") {
-      views.push({ columns: tableColumns, name: rel.TABLE_NAME });
-    } else {
-      tables.push({
-        columns: tableColumns,
-        foreignKeys: shapeForeignKeys(fksByTable.get(rel.TABLE_NAME) ?? []),
-        indexes: shapeIndexes(idxByTable.get(rel.TABLE_NAME) ?? []),
-        name: rel.TABLE_NAME,
-        rowEstimate: null,
-      });
-    }
-  }
-  return { tables, views };
+): SchemaItem[] {
+  const colsByTable = groupBy(columns, tableKey);
+  const idxByTable = groupBy(indexes, tableKey);
+  const fksByTable = groupBy(foreignKeys, tableKey);
+  const toView = (rel: RelationRow): ViewItem => ({
+    columns: (colsByTable.get(tableKey(rel)) ?? []).map(toColumnDetail),
+    name: rel.TABLE_NAME,
+  });
+  const toTable = (rel: RelationRow): TableItem => ({
+    ...toView(rel),
+    foreignKeys: shapeForeignKeys(fksByTable.get(tableKey(rel)) ?? []),
+    indexes: shapeIndexes(idxByTable.get(tableKey(rel)) ?? []),
+    rowEstimate: null,
+  });
+  return [...groupBy(relations, (rel) => rel.TABLE_SCHEMA)].map(
+    ([name, members]) => ({
+      name,
+      tables: members.filter((rel) => rel.TABLE_TYPE !== "VIEW").map(toTable),
+      views: members.filter((rel) => rel.TABLE_TYPE === "VIEW").map(toView),
+    })
+  );
 }
+
+const referencedTableOf = (row: ForeignKeyRow): string =>
+  row.REFERENCED_TABLE_SCHEMA === row.TABLE_SCHEMA
+    ? row.REFERENCED_TABLE_NAME
+    : `${row.REFERENCED_TABLE_SCHEMA}.${row.REFERENCED_TABLE_NAME}`;
 
 function toColumnDetail(c: ColumnRow): ColumnDetail {
   return {
@@ -521,7 +541,7 @@ function shapeForeignKeys(rows: ForeignKeyRow[]): ForeignKeyItem[] {
       columns: ordered.map((g) => g.COLUMN_NAME),
       name,
       referencedColumns: ordered.map((g) => g.REFERENCED_COLUMN_NAME),
-      referencedTable: ordered[0]?.REFERENCED_TABLE_NAME ?? "",
+      referencedTable: ordered[0] ? referencedTableOf(ordered[0]) : "",
     };
   });
 }

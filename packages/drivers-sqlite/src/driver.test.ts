@@ -109,10 +109,7 @@ describe("sqliteDriver.testConnection", () => {
 
     await new SqliteDriver().testConnection(params({ database: "/tmp/x.db" }));
 
-    expect(DatabaseMock).toHaveBeenCalledWith(
-      "/tmp/x.db",
-      expect.objectContaining({ create: true, readwrite: true })
-    );
+    expect(DatabaseMock).toHaveBeenCalledWith("/tmp/x.db", { readwrite: true });
   });
 
   it("opens :memory: when path is empty", async () => {
@@ -121,10 +118,7 @@ describe("sqliteDriver.testConnection", () => {
 
     await new SqliteDriver().testConnection(params({ database: "" }));
 
-    expect(DatabaseMock).toHaveBeenCalledWith(
-      ":memory:",
-      expect.objectContaining({ create: true, readwrite: true })
-    );
+    expect(DatabaseMock).toHaveBeenCalledWith(":memory:", { readwrite: true });
   });
 
   it("returns success with non-negative latency on a healthy probe", async () => {
@@ -168,12 +162,27 @@ describe("sqliteDriver.testConnection", () => {
     DatabaseMock.mockImplementation(stubThrow(new Error("permission denied")));
     let caught: unknown;
     try {
-      await new SqliteDriver().testConnection(params());
+      await new SqliteDriver().testConnection(
+        params({ database: import.meta.filename })
+      );
     } catch (error) {
       caught = error;
     }
     expect(caught).toBeInstanceOf(DbError);
     expect((caught as DbError).message).toBe("permission denied");
+  });
+
+  it("names the path when there is no file there", async () => {
+    DatabaseMock.mockImplementation(
+      stubThrow(new Error("unable to open database file"))
+    );
+    const missing = "/tmp/conch-no-such-folder/shop.sqlite";
+    await expect(
+      new SqliteDriver().testConnection(params({ database: missing }))
+    ).rejects.toMatchObject({
+      code: "FILE_NOT_FOUND",
+      message: `There is no database file at ${missing}.`,
+    });
   });
 });
 
@@ -213,7 +222,10 @@ describe("sqliteDriver.connect", () => {
     DatabaseMock.mockImplementation(stubThrow(new Error("disk full")));
     let caught: unknown;
     try {
-      await new SqliteDriver().connect("conn-1", params());
+      await new SqliteDriver().connect(
+        "conn-1",
+        params({ database: import.meta.filename })
+      );
     } catch (error) {
       caught = error;
     }
