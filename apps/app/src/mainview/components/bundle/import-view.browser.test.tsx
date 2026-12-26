@@ -323,6 +323,9 @@ describe("importView results", () => {
     await openReview(screen);
     await userEvent.keyboard("{Meta>}{Enter}{/Meta}");
     await expect.element(screen.getByText("Importing…")).toBeVisible();
+    await expect
+      .poll(() => screen.container.querySelector("[data-slot=footer-actions]"))
+      .toBeNull();
     expect(screen.container).toMatchSnapshot();
     pending.resolve(makeImportResult());
     await expect
