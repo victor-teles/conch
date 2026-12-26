@@ -545,7 +545,9 @@ const createDispatcher = (emit: EmitMessage) => {
     proposeWidgetParams: (payload) =>
       widgets.proposeWidgetParams(payload as { sql: string }),
     rendererReady: noop,
+    reportRendererError: () => null,
     resizeLauncher: noop,
+    revealLog: () => null,
     revealSaved: noop,
     rotateMcpToken: () => mcp.rotateMcpToken(),
     runSql: (payload) => asks.runSql(payload as RunSqlParams),

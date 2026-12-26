@@ -9,6 +9,7 @@ import {
   columnValues,
   formatContextFor,
   formatFor,
+  formatLabel,
   formatScalar,
   formatScalarValue,
   formatTick,
@@ -74,6 +75,46 @@ describe("formatValue and formatTick", () => {
     expect(formatTick(-2500)).toBe("-2.5k");
     expect(formatValue(null)).toBe("—");
     expect(formatValue("paid")).toBe("paid");
+  });
+});
+
+describe("exactness", () => {
+  it("keeps every digit of an integer and never reads a code as a number", () => {
+    expect(formatValue("9007199254740993")).toBe("9,007,199,254,740,993");
+    expect(formatValue("9007199254740993", { kind: "integer" })).toBe(
+      "9,007,199,254,740,993"
+    );
+    expect(formatValue("02134")).toBe("02134");
+    expect(formatTick("02134")).toBe("02134");
+  });
+
+  it("writes objects as JSON", () => {
+    expect(formatValue({ a: 1 })).toBe('{"a":1}');
+  });
+
+  it("reads a time without a zone as written", () => {
+    expect(formatValue("2026-08-03 23:30:00", { kind: "date" })).toBe(
+      "Aug 3, 2026"
+    );
+    expect(formatValue("2026-08-03T00:30:00", { kind: "date" })).toBe(
+      "Aug 3, 2026"
+    );
+  });
+});
+
+describe("formatLabel", () => {
+  it("shows a number on a category axis as a name", () => {
+    expect(formatLabel(2024, undefined, "tick")).toBe("2024");
+    expect(formatLabel("2024", { kind: "integer" }, "full")).toBe("2024");
+    expect(formatLabel("02134", undefined, "tick")).toBe("02134");
+  });
+
+  it("formats dates and amounts, and marks a missing label", () => {
+    expect(formatLabel("2026-01-01", { kind: "month" }, "tick")).toBe("Jan");
+    expect(formatLabel("2026-01-01", { kind: "month" }, "full")).toBe(
+      "Jan 2026"
+    );
+    expect(formatLabel(null, undefined, "tick")).toBe("—");
   });
 });
 

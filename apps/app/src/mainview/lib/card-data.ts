@@ -100,11 +100,14 @@ const kindOf = (column: ColumnInfo, values: readonly unknown[]): ColumnKind => {
 
 const EMPTY = "—";
 
+export const isNumericValues = (
+  column: ColumnInfo,
+  values: readonly unknown[]
+): boolean => kindOf(column, values) === "numeric";
+
 export const isNumericColumn = (result: ResultRows, name: string): boolean => {
   const column = result.columns.find((item) => item.name === name);
-  return column
-    ? kindOf(column, columnValues(result, name)) === "numeric"
-    : false;
+  return column ? isNumericValues(column, columnValues(result, name)) : false;
 };
 
 const xValue = (value: unknown): string | number | null => {

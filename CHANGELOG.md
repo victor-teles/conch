@@ -23,13 +23,22 @@ The first release of Conch as a database launcher. Earlier versions (0.0.x, name
 - History of every question, themes you can edit, `conch://` links, and export and import of widgets and boards.
 - Hosted databases: TLS (Off, Require or Verify, with your own CA certificate), MongoDB Atlas `mongodb+srv`, and a connection URL pasted into Host fills the form.
 - SSH tunnels to databases behind a bastion, through your system `ssh`, its config, agent and known hosts. No SSH passwords or passphrases.
-- A sample database for the first run.
+- A sample database for the first run, with three example questions that work before you add an AI provider.
 - A welcome window on first launch: the hotkey, your database, an AI provider, then a first question typed into the launcher for you. Set Up Conch… opens it again.
 - Record a new hotkey in Settings or the welcome window. Spotlight's and the input-source shortcuts are refused by name, and a shortcut macOS refuses leaves the old one working.
 - Open Conch at login, from Settings or the welcome window's last step.
 - Conch updates itself.
-- Send Feedback opens a GitHub issue with your version filled in.
+- Send Feedback opens a GitHub issue with your version filled in, and Reveal Log finds the log to attach.
 - Asks use more of what a colleague would know: notes for the AI on each connection, table and column comments, the values of category columns such as `status` (off by default for Prod connections), and your saved SQL widgets as examples.
+
+### Fixed since beta 1
+
+- Result tables show each value as the database holds it: large integers, codes such as `02134`, decimals and JSON in full, dates with their time, and `NULL` apart from empty text.
+- Dates and times no longer move by your Mac's time zone (PostgreSQL, MySQL), and keep their microseconds.
+- A PostgreSQL or SQL Server connection the server drops no longer closes Conch.
+- SQL Server: tables outside `dbo` open and can be asked about, servers can be reached by IP address or through an SSH tunnel, joins keep columns that share a name, and a failed query shows its own error and leaves no transaction open.
+- SQLite and DuckDB: a mistyped path is an error instead of a new, empty database.
+- An unexpected error is written to the log and Conch keeps running. A window that breaks offers to reload.
 
 ### Engines
 

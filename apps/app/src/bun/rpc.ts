@@ -113,6 +113,7 @@ import {
   writeThemeSettings,
   writeWatchingPaused,
 } from "./launcher-config.ts";
+import { logFilePath } from "./log-file.ts";
 import { createLoginItemBinding } from "./login-item-native.ts";
 import { createLoginItemService } from "./login-item.ts";
 import { createLookupService } from "./lookup-service.ts";
@@ -191,6 +192,8 @@ interface AppRpcSchema {
   // oxlint-disable-next-line typescript/no-empty-object-type, typescript/ban-types
   webview: { requests: {}; messages: RpcSchema["messages"] };
 }
+
+const MAX_RENDERER_ERROR_CHARS = 8000;
 
 type RawHandler = (params: unknown) => unknown;
 
@@ -878,11 +881,19 @@ export function createAppRpcs(host: AppHost) {
       console.log("[rpc] renderer ready");
       getLauncher()?.markRendererReady();
     },
+    reportRendererError: ({ detail }) => {
+      console.error(
+        `[renderer] ${String(detail).slice(0, MAX_RENDERER_ERROR_CHARS)}`
+      );
+    },
     resetSecrets: async () => {
       await resetSecrets();
     },
     resizeLauncher: ({ height }) => {
       getLauncher()?.resize(height);
+    },
+    revealLog: () => {
+      Utils.showItemInFolder(logFilePath());
     },
     revealSaved: ({ savedId }) => downloads.reveal(savedId),
     rotateMcpToken: () => mcp.rotateToken(),

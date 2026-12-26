@@ -718,6 +718,10 @@ export const addSampleDatabase = (): Promise<DatabaseConnection> =>
   callRpc(() => request.addSampleDatabase({} as never));
 export const sendFeedback = (): Promise<void> =>
   callRpc(() => request.sendFeedback({} as never));
+export const revealLog = (): Promise<void> =>
+  callRpc(() => request.revealLog({} as never));
+export const reportRendererError = (detail: string): Promise<void> =>
+  callRpc(() => request.reportRendererError({ detail }));
 export const checkForUpdate = (): Promise<AvailableUpdate | null> =>
   callRpc(() => request.checkForUpdate({} as never));
 export const installUpdate = (): Promise<boolean> =>

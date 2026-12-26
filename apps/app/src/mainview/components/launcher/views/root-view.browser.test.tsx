@@ -1,3 +1,4 @@
+import { SAMPLE_CONNECTION_ID } from "@conch/rpc";
 import { useRef, useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
@@ -141,7 +142,7 @@ describe("rootView without connections", () => {
 
     await option(screen, /Try the Sample Database/).click();
 
-    await expect.element(option(screen, /Sample Store/)).toBeVisible();
+    await expect.element(option(screen, /^Sample Store/)).toBeVisible();
     await expect
       .element(screen.getByText("Sample Store is ready"))
       .toBeVisible();
@@ -182,6 +183,18 @@ describe("rootView without connections", () => {
 
     await expect.poll(() => onDismiss.mock.calls.length).toBe(1);
     expect(sendFeedback).toHaveBeenCalledOnce();
+  });
+
+  it("reveals the log in Finder and gets out of the way", async () => {
+    const revealLog = vi.fn(() => null);
+    mockLauncherIpc({ handlers: { revealLog } });
+    const onDismiss = vi.fn();
+    const screen = renderRoot({ initialQuery: "log", onDismiss });
+
+    await option(screen, /Reveal Log/).click();
+
+    await expect.poll(() => onDismiss.mock.calls.length).toBe(1);
+    expect(revealLog).toHaveBeenCalledOnce();
   });
 
   it("stays open and says so when the feedback page cannot open", async () => {
@@ -246,6 +259,36 @@ describe("rootView without connections", () => {
     await combobox(screen).click();
     await userEvent.keyboard("{Enter}");
     expect(onOpenSettings).toHaveBeenCalledOnce();
+  });
+
+  it("asks the sample database's own questions before a provider is set up", async () => {
+    const sample = makeConnection({
+      id: SAMPLE_CONNECTION_ID,
+      name: "Sample Store",
+      type: "sqlite",
+    });
+    const store = mockLauncherIpc({
+      connections: [sample],
+      handlers: { getAiSettings: () => null },
+    });
+    store.active = { connectionId: sample.id, database: null };
+    const screen = renderRoot();
+
+    await expect
+      .element(
+        screen
+          .getByRole("group", { name: /^Try asking/ })
+          .getByRole("option", { name: /Orders by status/ })
+      )
+      .toBeVisible();
+
+    await combobox(screen).fill("top 10 customers by total spent");
+    await expect
+      .element(screen.getByRole("group", { name: /^Ask/ }))
+      .toHaveTextContent("Ask Sample Store");
+
+    await combobox(screen).fill("customers by country");
+    await expect.element(option(screen, /AI provider/)).toBeVisible();
   });
 
   it("still offers Search History when nothing matches", async () => {

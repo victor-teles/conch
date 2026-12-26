@@ -9,7 +9,7 @@ import type {
 } from "@conch/rpc";
 
 import { appendHistory, getConnections } from "@conch/core";
-import { CARD_SPEC_VERSION } from "@conch/rpc";
+import { CARD_SPEC_VERSION, SAMPLE_CONNECTION_ID } from "@conch/rpc";
 import { describe, expect, it, vi } from "vitest";
 
 import type { SchemaCache } from "./schema-cache.ts";
@@ -172,6 +172,82 @@ describe("createAskService", () => {
         type: "error",
       },
     ]);
+  });
+
+  describe("sample questions without an AI provider", () => {
+    const sample: DatabaseConnection = {
+      ...connection,
+      id: SAMPLE_CONNECTION_ID,
+      name: "Sample Store",
+      type: "sqlite",
+    };
+    const askSample = (prompt: string) => ({
+      ...ask("s1", prompt),
+      connectionId: SAMPLE_CONNECTION_ID,
+    });
+
+    it("answers with a prepared query and remembers it", async () => {
+      vi.mocked(getConnections).mockResolvedValueOnce([sample]);
+      vi.mocked(getConnections).mockResolvedValueOnce([sample]);
+      const { messages, rememberAsk, service, settled } = setup({
+        pool: fakePool("sqlite"),
+      });
+      service.startAsk(askSample("orders by status?"));
+      await settled;
+
+      const events = eventsFor(messages, "s1");
+      expect(events.at(-1)?.type).toBe("done");
+      expect(events.find((event) => event.type === "card")).toMatchObject({
+        spec: {
+          subtitle:
+            "A prepared example. Add an AI provider to ask your own questions.",
+          title: "Orders by status",
+          view: { kind: "pie" },
+        },
+      });
+      expect(rememberAsk).toHaveBeenCalledWith(
+        expect.objectContaining({ id: "s1", prompt: "orders by status?" })
+      );
+    });
+
+    it("still asks for a provider for any other question or a refinement", async () => {
+      vi.mocked(getConnections).mockResolvedValueOnce([sample]);
+      const other = setup({ pool: fakePool("sqlite") });
+      other.service.startAsk(askSample("Orders by country"));
+      await other.settled;
+      expect(eventsFor(other.messages, "s1")).toMatchObject([
+        { code: "NO_AI_SETTINGS", type: "error" },
+      ]);
+
+      vi.mocked(getConnections).mockResolvedValueOnce([sample]);
+      const refined = setup({ pool: fakePool("sqlite") });
+      refined.service.startAsk({
+        ...askSample("Orders by status"),
+        refine: REFINE,
+      });
+      await refined.settled;
+      expect(eventsFor(refined.messages, "s1")).toMatchObject([
+        { code: "NO_AI_SETTINGS", type: "error" },
+      ]);
+    });
+
+    it("asks the model once one is set up", async () => {
+      vi.mocked(getConnections).mockResolvedValueOnce([sample]);
+      const model = scriptedModel("select count(*) as n from orders");
+      const { messages, service, settled } = setup({
+        model,
+        pool: fakePool("sqlite"),
+      });
+      service.startAsk(askSample("Orders by status"));
+      await settled;
+      expect(model.doStream).toHaveBeenCalledOnce();
+      expect(eventsFor(messages, "s1")).toContainEqual(
+        expect.objectContaining({
+          sql: "select count(*) as n from orders",
+          type: "sqlDone",
+        })
+      );
+    });
   });
 
   it("rejects engines without a SQL dialect", async () => {

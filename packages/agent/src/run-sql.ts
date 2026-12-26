@@ -1,5 +1,5 @@
 import type { BindValue, DialectType } from "@conch/core";
-import type { AskEvent } from "@conch/rpc";
+import type { AskEvent, CardSpec } from "@conch/rpc";
 
 import type { AskPorts } from "./ask.ts";
 
@@ -22,6 +22,7 @@ export interface SqlRunInput {
   sql: string;
   title?: string;
   params?: BindValue[];
+  spec?: CardSpec;
 }
 
 const boundExecute = (
@@ -31,7 +32,7 @@ const boundExecute = (
   params ? (sql, signal) => ports.execute(sql, signal, params) : ports.execute;
 
 async function* pipeline(
-  { sql, title, params }: SqlRunInput,
+  { sql, title, params, spec: prepared }: SqlRunInput,
   ports: SqlRunPorts,
   signal: AbortSignal
 ): AsyncGenerator<AskEvent> {
@@ -56,10 +57,12 @@ async function* pipeline(
     throw new AskFailure("QUERY_FAILED", outcome.message, sql);
   }
   yield resultEvent(outcome);
-  const spec = inferCardSpec(outcome.result, {
-    prompt: title ?? `Query on ${ports.connectionLabel}`,
-    sql,
-  });
+  const spec =
+    prepared ??
+    inferCardSpec(outcome.result, {
+      prompt: title ?? `Query on ${ports.connectionLabel}`,
+      sql,
+    });
   yield { source: "inferred", spec, type: "card" };
 }
 

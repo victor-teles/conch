@@ -1,4 +1,4 @@
-import { formatValue } from "@conch/rpc";
+import { formatLabel, formatValue } from "@conch/rpc";
 
 import type { ChartModel } from "@/lib/card-data";
 
@@ -37,7 +37,7 @@ export function CardTooltip({
     <div className="grid min-w-36 animate-in gap-1.5 rounded-[8px] popover-material px-2.5 py-2 type-meta duration-150 fade-in-0">
       {label === undefined ? null : (
         <div className="text-foreground">
-          {formatValue(label, model.xFormat)}
+          {formatLabel(label, model.xFormat, "full")}
         </div>
       )}
       {model.data.series

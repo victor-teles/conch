@@ -23,6 +23,56 @@ describe("cardTable", () => {
     expect(screen.getByRole("row").all()).toHaveLength(TABLE_ROW_LIMIT + 1);
   });
 
+  it("shows values as the database holds them and tells NULL from empty", () => {
+    const long = { note: "a value too long for the column to show in full" };
+    const screen = render(
+      <CardTable
+        formats={{}}
+        result={{
+          columns: ["zip", "big", "doc", "gone", "blank"].map((name) => ({
+            name,
+            typeName: "",
+          })),
+          isTruncated: false,
+          rowCount: 1,
+          rows: [["02134", "9007199254740993", long, null, ""]],
+        }}
+      />
+    );
+    const cells = screen.getByRole("cell").elements();
+    expect(cells.map((cell) => cell.textContent)).toStrictEqual([
+      "02134",
+      "9007199254740993",
+      JSON.stringify(long),
+      "NULL",
+      "",
+    ]);
+    expect(cells[2]?.getAttribute("title")).toBe(JSON.stringify(long));
+  });
+
+  it("shows both of two columns with the same name", () => {
+    const screen = render(
+      <CardTable
+        formats={{}}
+        result={{
+          columns: [
+            { name: "id", typeName: "INT4" },
+            { name: "id", typeName: "TEXT" },
+          ],
+          isTruncated: false,
+          rowCount: 1,
+          rows: [[1, "x"]],
+        }}
+      />
+    );
+    expect(
+      screen
+        .getByRole("cell")
+        .elements()
+        .map((cell) => cell.textContent)
+    ).toStrictEqual(["1", "x"]);
+  });
+
   it("right-aligns numbers, honors a column subset and omits the summary when complete", () => {
     const screen = render(
       <CardTable

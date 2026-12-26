@@ -75,7 +75,8 @@ export interface RootSection {
     | "alerts"
     | "results"
     | "fallbacks"
-    | "drafts";
+    | "drafts"
+    | "examples";
   label: string;
   items: RootItem[];
 }
@@ -97,6 +98,13 @@ interface BuildRootSectionsInput {
   draft?: FormState | null;
   fallbacks?: readonly LauncherCommand[];
   offerBuildApp?: boolean;
+  examples?: Examples | null;
+}
+
+// Questions that work before an AI provider is set up.
+export interface Examples {
+  connection: DatabaseConnection;
+  questions: readonly string[];
 }
 
 const boardTerms = (board: Board) => [board.name];
@@ -120,6 +128,19 @@ const recentItems = (recents: readonly RecentAsk[]): RootItem[] =>
     id: recentItemId(ask.id),
     kind: "recent",
   }));
+
+const exampleItems = (examples: Examples | null): RootItem[] => {
+  if (!examples) {
+    return [];
+  }
+  const { connection, questions } = examples;
+  return questions.map((prompt) => ({
+    connection,
+    id: `example-${prompt}`,
+    kind: "ask",
+    prompt,
+  }));
+};
 
 const alertItems = (alerts: readonly RootAlert[]): RootItem[] =>
   alerts.map((alert) => ({
@@ -167,9 +188,11 @@ const restingSections = ({
   boards = [],
   apps = [],
   alerts = [],
+  examples = null,
 }: BuildRootSectionsInput): RootSection[] =>
   [
     { id: "alerts", items: alertItems(alerts), label: "Alerts" },
+    { id: "examples", items: exampleItems(examples), label: "Try asking" },
     { id: "recent", items: recentItems(recents), label: "Recent" },
     {
       id: "widgets",

@@ -320,7 +320,7 @@ describe("the Ready step", () => {
       ]);
   });
 
-  it("offers SQL and table browsing without a model, and records the skip", async () => {
+  it("offers the sample questions without a model, and records the skip", async () => {
     const { finishOnboarding, screen } = renderWelcome({
       getAiSettings: () => null,
     });
@@ -329,12 +329,7 @@ describe("the Ready step", () => {
     await userEvent.keyboard("{Enter}");
     await screen.getByRole("button", { exact: true, name: "Skip" }).click();
 
-    await expect
-      .element(screen.getByRole("button", { name: "#events" }))
-      .toBeVisible();
-    await screen
-      .getByRole("button", { name: "> SELECT * FROM events LIMIT 20" })
-      .click();
+    await screen.getByRole("button", { name: "Orders by status" }).click();
 
     await expect
       .poll(() => finishOnboarding.mock.calls)
@@ -345,7 +340,7 @@ describe("the Ready step", () => {
             tryView: {
               connection: SAMPLE_CONNECTION_ID,
               kind: "ask-draft",
-              prompt: "> SELECT * FROM events LIMIT 20",
+              prompt: "Orders by status",
             },
           },
         ],

@@ -15,6 +15,7 @@ import {
   PaletteIcon,
   PlugIcon,
   PlusIcon,
+  ScrollTextIcon,
   SlidersHorizontalIcon,
   SquareTerminalIcon,
   TableIcon,
@@ -51,6 +52,7 @@ interface RootCommandHandlers {
   openThemes: () => void;
   openWelcome: () => void;
   sendFeedback: () => void;
+  revealLog: () => void;
   exportAll: () => void;
   openImport: () => void;
   dismiss: () => void;
@@ -114,6 +116,7 @@ export const rootCommands = ({
   openThemes,
   openWelcome,
   sendFeedback,
+  revealLog,
   exportAll,
   openImport,
   dismiss,
@@ -235,6 +238,15 @@ export const rootCommands = ({
     run: sendFeedback,
     subtitle: "Opens a GitHub issue with your version filled in",
     title: "Send Feedback",
+  },
+  {
+    actionLabel: "Reveal",
+    icon: ScrollTextIcon,
+    id: "reveal-log",
+    keywords: ["log", "crash", "bug", "error", "debug", "diagnose"],
+    run: revealLog,
+    subtitle: "Shows conch.log in Finder, to attach to a bug report",
+    title: "Reveal Log",
   },
   {
     actionLabel: "Hide",

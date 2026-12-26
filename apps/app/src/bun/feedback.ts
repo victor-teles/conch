@@ -22,6 +22,8 @@ export const feedbackUrl = ({
     "**What did you expect?**",
     "",
     "",
+    "<!-- If something crashed, run Reveal Log in Conch and attach conch.log. Read it first: an error message can quote part of a query or a value. -->",
+    "",
     "---",
     `Conch ${version} (${channel}) · ${system} · ${arch}`,
   ].join("\n");

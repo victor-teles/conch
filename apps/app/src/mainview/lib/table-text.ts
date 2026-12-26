@@ -1,3 +1,5 @@
+import { exactText } from "@conch/rpc";
+
 import type { TabularResult } from "@/lib/ipc";
 
 import { isNumericColumn } from "@/lib/card-data";
@@ -13,18 +15,8 @@ const EDGE_DASHES = /^-+|-+$/g;
 const MAX_BASE_NAME = 60;
 export const FALLBACK_BASE_NAME = "conch-result";
 
-const cellText = (value: unknown): string => {
-  if (value === null || value === undefined) {
-    return "";
-  }
-  if (typeof value === "object") {
-    return JSON.stringify(value);
-  }
-  return String(value);
-};
-
 const csvCell = (value: unknown): string => {
-  const text = cellText(value);
+  const text = exactText(value);
   return NEEDS_QUOTES.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 };
 
@@ -42,7 +34,7 @@ export const toCsv = (table: TableLike, target: CsvTarget): string => {
 };
 
 const tsvCell = (value: unknown): string =>
-  cellText(value).replaceAll(TABS_AND_BREAKS, " ");
+  exactText(value).replaceAll(TABS_AND_BREAKS, " ");
 
 export const toTsv = (table: TableLike): string =>
   [headerOf(table), ...table.rows]
@@ -50,7 +42,7 @@ export const toTsv = (table: TableLike): string =>
     .join("\n");
 
 const markdownCell = (value: unknown): string =>
-  cellText(value).replaceAll("|", "\\|").replaceAll(LINE_BREAKS, "<br>");
+  exactText(value).replaceAll("|", "\\|").replaceAll(LINE_BREAKS, "<br>");
 
 const markdownRow = (cells: readonly string[]): string =>
   `| ${cells.join(" | ")} |`;

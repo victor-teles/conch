@@ -34,7 +34,7 @@ const hotkeyLibraryCopy: Record<string, string> = existsSync(
 
 export default {
   app: {
-    identifier: "dev.conch.app",
+    identifier: "dev.useconch.app",
     name: "Conch",
     urlSchemes: ["conch"],
     version: "0.0.10",

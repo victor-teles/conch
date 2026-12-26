@@ -28,7 +28,7 @@ import { useAlerts } from "@/components/watches/use-alerts";
 import { PILL_POPOVER_SPACE } from "@/components/widgets/arguments/pill-popover";
 import { WidgetArgumentsRow } from "@/components/widgets/arguments/widget-arguments-row";
 import { useWidgets } from "@/components/widgets/widgets-provider";
-import { openWelcome, sendFeedback } from "@/lib/ipc";
+import { openWelcome, revealLog, sendFeedback } from "@/lib/ipc";
 
 import type { RootItem } from "./root-items";
 import type { CatalogNavigation } from "./use-catalog-menu";
@@ -147,6 +147,7 @@ export function RootView({
       addSample: sample.add,
       exportAll: () => exportScope({ kind: "all" }),
       openWelcome: () => runHandOff(openWelcome, "Setup didn't open."),
+      revealLog: () => runHandOff(revealLog, "Finder didn't open."),
       sendFeedback: () =>
         runHandOff(sendFeedback, "The feedback page didn't open."),
       startMode,

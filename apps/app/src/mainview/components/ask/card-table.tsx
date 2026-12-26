@@ -1,20 +1,16 @@
 import type { CardResult } from "@conch/rpc";
 
-import {
-  columnValues,
-  formatContextFor,
-  formatFor,
-  formatValue,
-} from "@conch/rpc";
+import { formatCell, formatContextFor } from "@conch/rpc";
 
 import type { CardSpec } from "@/lib/ipc";
 
 import { RowHighlight } from "@/components/actions/row-highlight";
 import { useSelectableRows } from "@/components/actions/use-selectable-rows";
-import { isNumericColumn } from "@/lib/card-data";
+import { isNumericValues } from "@/lib/card-data";
 import { segmentOfRow } from "@/lib/drill";
 import { cn } from "@/lib/utils";
 
+import { TableCell } from "./table-cell";
 import { useRowDrill } from "./use-row-drill";
 
 export const TABLE_ROW_LIMIT = 200;
@@ -36,19 +32,18 @@ const summaryOf = (result: CardResult, shown: number): string | null => {
 };
 
 export function CardTable({ result, formats, columns }: CardTableProps) {
-  const visible = result.columns.filter(
-    (column) => !columns || columns.includes(column.name)
-  );
-  const shapes = visible.map((column) => {
-    const values = columnValues(result, column.name);
-    return {
-      context: formatContextFor(values),
-      format: formatFor({ formats }, column.name, values),
-      index: result.columns.indexOf(column),
-      name: column.name,
-      numeric: isNumericColumn(result, column.name),
-    };
-  });
+  const shapes = result.columns
+    .map((column, index) => {
+      const values = result.rows.map((row) => row[index]);
+      return {
+        context: formatContextFor(values),
+        format: formats[column.name],
+        index,
+        name: column.name,
+        numeric: isNumericValues(column, values),
+      };
+    })
+    .filter((shape) => !columns || columns.includes(shape.name));
   const rows = result.rows.slice(0, TABLE_ROW_LIMIT);
   const drill = useRowDrill((index) => segmentOfRow(result, index, columns));
   const selectable = useSelectableRows(rows.length);
@@ -85,7 +80,7 @@ export function CardTable({ result, formats, columns }: CardTableProps) {
                     "border-b border-panel-border px-2 py-1.5 font-medium text-panel-muted",
                     shape.numeric ? "text-right" : "text-left"
                   )}
-                  key={shape.name}
+                  key={shape.index}
                   scope="col"
                 >
                   {shape.name}
@@ -110,15 +105,15 @@ export function CardTable({ result, formats, columns }: CardTableProps) {
                 {...(drill ? null : selectable?.rowProps(rowIndex))}
               >
                 {shapes.map((shape) => (
-                  <td
-                    className={cn(
-                      "max-w-64 truncate px-2 py-1 text-foreground",
-                      shape.numeric && "text-right"
+                  <TableCell
+                    key={shape.index}
+                    numeric={shape.numeric}
+                    text={formatCell(
+                      row[shape.index],
+                      shape.format,
+                      shape.context
                     )}
-                    key={shape.name}
-                  >
-                    {formatValue(row[shape.index], shape.format, shape.context)}
-                  </td>
+                  />
                 ))}
               </tr>
             ))}

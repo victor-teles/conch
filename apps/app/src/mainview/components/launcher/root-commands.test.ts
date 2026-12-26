@@ -22,6 +22,7 @@ const handlers = () => ({
   openSettings: vi.fn(),
   openThemes: vi.fn(),
   openWelcome: vi.fn(),
+  revealLog: vi.fn(),
   sendFeedback: vi.fn(),
   startMode: vi.fn(),
 });
@@ -94,6 +95,7 @@ describe("rootCommands", () => {
       "import-bundle",
       "set-up",
       "send-feedback",
+      "reveal-log",
       "hide",
     ]);
   });
@@ -142,8 +144,8 @@ describe("the setup command", () => {
 
 describe("filterCommands", () => {
   it("returns every command for an empty or blank query", () => {
-    expect(filterCommands(commands(), "")).toHaveLength(16);
-    expect(filterCommands(commands(), "   ")).toHaveLength(16);
+    expect(filterCommands(commands(), "")).toHaveLength(17);
+    expect(filterCommands(commands(), "   ")).toHaveLength(17);
   });
 
   it("matches titles fuzzily", () => {

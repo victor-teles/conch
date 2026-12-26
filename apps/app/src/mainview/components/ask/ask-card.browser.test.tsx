@@ -77,7 +77,9 @@ describe("askCard views", () => {
     const screen = renderRevenue("table");
     const table = screen.getByRole("table");
     await expect.element(table).toBeVisible();
-    await expect.element(table).toHaveTextContent("Jan 2026North America$180k");
+    await expect
+      .element(table)
+      .toHaveTextContent("Jan 2026North America$180,000");
   });
 
   it("moves between views with the arrow keys", async () => {

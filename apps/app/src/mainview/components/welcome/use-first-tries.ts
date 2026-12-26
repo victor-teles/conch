@@ -1,3 +1,4 @@
+import { SAMPLE_CONNECTION_ID } from "@conch/rpc";
 import { useEffect, useState } from "react";
 
 import type { SchemaInfo } from "@/lib/ipc";
@@ -15,12 +16,15 @@ export type FirstTries =
 
 const NONE: FirstTries = { prompts: [], status: "ready" };
 
+const canAsk = (connection: ConnectedDatabase, aiReady: boolean): boolean =>
+  aiReady || connection.id === SAMPLE_CONNECTION_ID;
+
 const triesFrom = (
   connection: ConnectedDatabase,
   schema: SchemaInfo | null,
   aiReady: boolean
 ): FirstTries => ({
-  prompts: aiReady
+  prompts: canAsk(connection, aiReady)
     ? firstQuestions(connection.id, schema)
     : firstCommands(schema, { sql: isSqlDatabase(connection.type) }),
   status: "ready",
