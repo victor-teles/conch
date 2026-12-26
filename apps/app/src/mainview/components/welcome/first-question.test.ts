@@ -1,3 +1,4 @@
+import { SAMPLE_QUESTIONS } from "@conch/rpc";
 import { describe, expect, it } from "vitest";
 
 import type { ColumnDetail, SchemaInfo, TableItem } from "@/lib/ipc";
@@ -7,7 +8,6 @@ import {
   firstQuestions,
   humanizeTableName,
   ROW_COUNT_QUESTION,
-  SAMPLE_QUESTIONS,
 } from "./first-question";
 
 const column = (name: string): ColumnDetail => ({

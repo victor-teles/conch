@@ -2,6 +2,8 @@ import type { ColumnInfo } from "@conch/core/client";
 
 import type { CardSpec, ColumnFormat } from "./card-spec.ts";
 
+import { exactText, groupDigits, isPlainInteger } from "./exact-text.ts";
+
 export interface CardResult {
   columns: ColumnInfo[];
   rows: unknown[][];
@@ -64,7 +66,7 @@ export interface FormatContext {
   percentScale: 1 | 100;
 }
 
-const DEFAULT_CONTEXT: FormatContext = { percentScale: 1 };
+export const DEFAULT_FORMAT_CONTEXT: FormatContext = { percentScale: 1 };
 
 export const formatContextFor = (values: readonly unknown[]): FormatContext => {
   const numbers = present(values)
@@ -99,7 +101,7 @@ const plainNumber = (value: number, maxDigits: number): string =>
     value
   );
 
-const currencySymbol = (code: string): string => {
+export const currencySymbol = (code: string): string => {
   try {
     const parts = new Intl.NumberFormat("en-US", {
       currency: code,
@@ -146,11 +148,18 @@ const DAY_YEAR = new Intl.DateTimeFormat("en-US", {
   year: "numeric",
 });
 
+const ZONELESS_TIME = /^\d{4}-\d{2}-\d{2}[T ][\d:.]+$/;
+
+// Without a zone, JavaScript reads the time in this Mac's zone and the day can
+// move when it is written in UTC.
+const inUtc = (text: string): string =>
+  ZONELESS_TIME.test(text) ? `${text.replace(" ", "T")}Z` : text;
+
 const asDate = (value: unknown): Date | null => {
   if (typeof value !== "string" && typeof value !== "number") {
     return null;
   }
-  const date = new Date(value);
+  const date = new Date(typeof value === "string" ? inUtc(value) : value);
   return Number.isNaN(date.getTime()) ? null : date;
 };
 
@@ -197,6 +206,19 @@ const formatTemporal = (
   return (tick ? DAY : DAY_YEAR).format(date);
 };
 
+const LEADING_ZERO = /^\s*-?0\d/;
+
+const isCode = (value: unknown): boolean =>
+  typeof value === "string" && LEADING_ZERO.test(value);
+
+const isExactInteger = (
+  value: unknown,
+  kind: ColumnFormat["kind"] | undefined
+): value is string =>
+  typeof value === "string" &&
+  isPlainInteger(value) &&
+  (kind === undefined || kind === "integer");
+
 const format = (
   value: unknown,
   columnFormat: ColumnFormat | undefined,
@@ -210,12 +232,12 @@ const format = (
   if (kind === "date" || kind === "month") {
     return formatTemporal(value, kind, tick);
   }
-  if (kind === "text") {
-    return String(value);
-  }
   const number = toNumber(value);
-  if (number === null || typeof value === "boolean") {
-    return String(value);
+  if (kind === "text" || number === null || isCode(value)) {
+    return exactText(value);
+  }
+  if (!tick && isExactInteger(value, kind)) {
+    return groupDigits(value);
   }
   return formatNumeric(number, columnFormat, context, tick);
 };
@@ -223,14 +245,29 @@ const format = (
 export const formatValue = (
   value: unknown,
   columnFormat?: ColumnFormat,
-  context: FormatContext = DEFAULT_CONTEXT
+  context: FormatContext = DEFAULT_FORMAT_CONTEXT
 ): string => format(value, columnFormat, context, false);
 
 export const formatTick = (
   value: unknown,
   columnFormat?: ColumnFormat,
-  context: FormatContext = DEFAULT_CONTEXT
+  context: FormatContext = DEFAULT_FORMAT_CONTEXT
 ): string => format(value, columnFormat, context, true);
+
+// A category or an ordered bucket on an axis. A plain number there is a name
+// (the year 2024), not an amount to shorten to "2k".
+export const formatLabel = (
+  value: unknown,
+  columnFormat: ColumnFormat | undefined,
+  size: "full" | "tick"
+): string => {
+  const kind = columnFormat?.kind;
+  const isName = kind === undefined || kind === "integer" || kind === "text";
+  if (isName && value !== null && value !== undefined && value !== "") {
+    return exactText(value);
+  }
+  return format(value, columnFormat, DEFAULT_FORMAT_CONTEXT, size === "tick");
+};
 
 export interface Scalar {
   value: number;

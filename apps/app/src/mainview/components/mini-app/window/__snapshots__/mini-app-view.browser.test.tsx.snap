@@ -616,7 +616,7 @@ exports[`miniAppView > runs every source of the saved app when it opens 1`] = `
                                     <td
                                       class="max-w-64 truncate px-2 py-1 text-foreground text-right"
                                     >
-                                      99
+                                      99.00
                                     </td>
                                   </tr>
                                 </tbody>

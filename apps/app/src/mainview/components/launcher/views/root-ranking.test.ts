@@ -22,6 +22,7 @@ const [command] = rootCommands({
   openSettings: vi.fn(),
   openThemes: vi.fn(),
   openWelcome: vi.fn(),
+  revealLog: vi.fn(),
   sendFeedback: vi.fn(),
   startMode: vi.fn(),
 });

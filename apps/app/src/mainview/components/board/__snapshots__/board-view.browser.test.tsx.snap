@@ -865,7 +865,7 @@ exports[`boardView states > matches edit mode 1`] = `
                           <td
                             class="max-w-64 truncate px-2 py-1 text-foreground text-right"
                           >
-                            $110k
+                            $110,000
                           </td>
                         </tr>
                         <tr
@@ -879,7 +879,7 @@ exports[`boardView states > matches edit mode 1`] = `
                           <td
                             class="max-w-64 truncate px-2 py-1 text-foreground text-right"
                           >
-                            $117k
+                            $117,000
                           </td>
                         </tr>
                         <tr
@@ -893,7 +893,7 @@ exports[`boardView states > matches edit mode 1`] = `
                           <td
                             class="max-w-64 truncate px-2 py-1 text-foreground text-right"
                           >
-                            $123k
+                            $123,000
                           </td>
                         </tr>
                       </tbody>
@@ -1166,7 +1166,7 @@ exports[`boardView states > matches edit mode 1`] = `
                           <td
                             class="max-w-64 truncate px-2 py-1 text-foreground text-right"
                           >
-                            $110k
+                            $110,000
                           </td>
                         </tr>
                         <tr
@@ -1180,7 +1180,7 @@ exports[`boardView states > matches edit mode 1`] = `
                           <td
                             class="max-w-64 truncate px-2 py-1 text-foreground text-right"
                           >
-                            $117k
+                            $117,000
                           </td>
                         </tr>
                         <tr
@@ -1194,7 +1194,7 @@ exports[`boardView states > matches edit mode 1`] = `
                           <td
                             class="max-w-64 truncate px-2 py-1 text-foreground text-right"
                           >
-                            $123k
+                            $123,000
                           </td>
                         </tr>
                       </tbody>
@@ -1454,7 +1454,7 @@ exports[`boardView states > matches edit mode 1`] = `
                           <td
                             class="max-w-64 truncate px-2 py-1 text-foreground text-right"
                           >
-                            $110k
+                            $110,000
                           </td>
                         </tr>
                         <tr
@@ -1468,7 +1468,7 @@ exports[`boardView states > matches edit mode 1`] = `
                           <td
                             class="max-w-64 truncate px-2 py-1 text-foreground text-right"
                           >
-                            $117k
+                            $117,000
                           </td>
                         </tr>
                         <tr
@@ -1482,7 +1482,7 @@ exports[`boardView states > matches edit mode 1`] = `
                           <td
                             class="max-w-64 truncate px-2 py-1 text-foreground text-right"
                           >
-                            $123k
+                            $123,000
                           </td>
                         </tr>
                       </tbody>
@@ -2178,7 +2178,7 @@ exports[`boardView states > matches the populated board 1`] = `
                           <td
                             class="max-w-64 truncate px-2 py-1 text-foreground text-right"
                           >
-                            $110k
+                            $110,000
                           </td>
                         </tr>
                         <tr
@@ -2192,7 +2192,7 @@ exports[`boardView states > matches the populated board 1`] = `
                           <td
                             class="max-w-64 truncate px-2 py-1 text-foreground text-right"
                           >
-                            $117k
+                            $117,000
                           </td>
                         </tr>
                         <tr
@@ -2206,7 +2206,7 @@ exports[`boardView states > matches the populated board 1`] = `
                           <td
                             class="max-w-64 truncate px-2 py-1 text-foreground text-right"
                           >
-                            $123k
+                            $123,000
                           </td>
                         </tr>
                       </tbody>
@@ -2417,7 +2417,7 @@ exports[`boardView states > matches the populated board 1`] = `
                           <td
                             class="max-w-64 truncate px-2 py-1 text-foreground text-right"
                           >
-                            $110k
+                            $110,000
                           </td>
                         </tr>
                         <tr
@@ -2431,7 +2431,7 @@ exports[`boardView states > matches the populated board 1`] = `
                           <td
                             class="max-w-64 truncate px-2 py-1 text-foreground text-right"
                           >
-                            $117k
+                            $117,000
                           </td>
                         </tr>
                         <tr
@@ -2445,7 +2445,7 @@ exports[`boardView states > matches the populated board 1`] = `
                           <td
                             class="max-w-64 truncate px-2 py-1 text-foreground text-right"
                           >
-                            $123k
+                            $123,000
                           </td>
                         </tr>
                       </tbody>
@@ -2643,7 +2643,7 @@ exports[`boardView states > matches the populated board 1`] = `
                           <td
                             class="max-w-64 truncate px-2 py-1 text-foreground text-right"
                           >
-                            $110k
+                            $110,000
                           </td>
                         </tr>
                         <tr
@@ -2657,7 +2657,7 @@ exports[`boardView states > matches the populated board 1`] = `
                           <td
                             class="max-w-64 truncate px-2 py-1 text-foreground text-right"
                           >
-                            $117k
+                            $117,000
                           </td>
                         </tr>
                         <tr
@@ -2671,7 +2671,7 @@ exports[`boardView states > matches the populated board 1`] = `
                           <td
                             class="max-w-64 truncate px-2 py-1 text-foreground text-right"
                           >
-                            $123k
+                            $123,000
                           </td>
                         </tr>
                       </tbody>
@@ -2869,7 +2869,7 @@ exports[`boardView states > matches the populated board 1`] = `
                           <td
                             class="max-w-64 truncate px-2 py-1 text-foreground text-right"
                           >
-                            $110k
+                            $110,000
                           </td>
                         </tr>
                         <tr
@@ -2883,7 +2883,7 @@ exports[`boardView states > matches the populated board 1`] = `
                           <td
                             class="max-w-64 truncate px-2 py-1 text-foreground text-right"
                           >
-                            $117k
+                            $117,000
                           </td>
                         </tr>
                         <tr
@@ -2897,7 +2897,7 @@ exports[`boardView states > matches the populated board 1`] = `
                           <td
                             class="max-w-64 truncate px-2 py-1 text-foreground text-right"
                           >
-                            $123k
+                            $123,000
                           </td>
                         </tr>
                       </tbody>

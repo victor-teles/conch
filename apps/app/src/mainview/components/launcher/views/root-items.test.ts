@@ -27,6 +27,7 @@ const commands = rootCommands({
   openSettings: vi.fn(),
   openThemes: vi.fn(),
   openWelcome: vi.fn(),
+  revealLog: vi.fn(),
   sendFeedback: vi.fn(),
   startMode: vi.fn(),
 });
@@ -69,6 +70,7 @@ describe("buildRootSections", () => {
       "import-bundle",
       "set-up",
       "send-feedback",
+      "reveal-log",
       "hide",
     ]);
   });
@@ -81,6 +83,29 @@ describe("buildRootSections", () => {
       query: "",
     });
     expect(sections.map((section) => section.id)).toStrictEqual(["commands"]);
+  });
+
+  it("offers questions that work without an AI provider before the rest", () => {
+    const connection = makeConnection({ id: "sample-store", name: "Sample" });
+    const [first] = buildRootSections({
+      aiSetup,
+      commands,
+      connections: [connection],
+      examples: { connection, questions: ["Orders by status"] },
+      query: "",
+    });
+    expect(first).toStrictEqual({
+      id: "examples",
+      items: [
+        {
+          connection,
+          id: "example-Orders by status",
+          kind: "ask",
+          prompt: "Orders by status",
+        },
+      ],
+      label: "Try asking",
+    });
   });
 
   it("filters both sections with the query", () => {

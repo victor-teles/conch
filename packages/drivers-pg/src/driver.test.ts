@@ -26,6 +26,18 @@ const params = {
   username: "app",
 };
 
+type Listener = (value: unknown) => void;
+
+const recorder = () => {
+  const listeners = new Map<string, Listener>();
+  return {
+    emit: (event: string, value: unknown) => listeners.get(event)?.(value),
+    on: vi.fn((event: string, listener: Listener) => {
+      listeners.set(event, listener);
+    }),
+  };
+};
+
 describe("postgres driver", () => {
   const tempDirs: string[] = [];
 
@@ -80,6 +92,34 @@ describe("postgres driver", () => {
     });
   });
 
+  describe("dropped connections", () => {
+    it("are reported instead of ending the process", async () => {
+      const warn = vi.spyOn(console, "warn").mockReturnValue();
+      const pool = {
+        ...recorder(),
+        end: vi.fn(),
+        query: vi.fn(async () => {
+          await Promise.resolve();
+          return { rows: [] };
+        }),
+      };
+      PoolMock.mockImplementation(function fakePool() {
+        return pool;
+      });
+      await new PostgresDriver().connect("id", params);
+      const client = recorder();
+      pool.emit("connect", client);
+
+      client.emit("error", new Error("busy"));
+      pool.emit("error", new Error("idle"));
+      expect(warn.mock.calls).toStrictEqual([
+        ["[postgresql] connection dropped: busy"],
+        ["[postgresql] connection dropped: idle"],
+      ]);
+      warn.mockRestore();
+    });
+  });
+
   describe("postgresDriver TLS wiring", () => {
     beforeEach(() => {
       PoolMock.mockReset();
@@ -88,6 +128,7 @@ describe("postgres driver", () => {
           end: vi.fn(async () => {
             await Promise.resolve();
           }),
+          on: vi.fn(),
           query: vi.fn(async () => {
             await Promise.resolve();
             return { rows: [] };
@@ -128,6 +169,7 @@ describe("postgres driver", () => {
           end: vi.fn(async () => {
             await Promise.resolve();
           }),
+          on: vi.fn(),
           query: vi.fn(async () => {
             await Promise.resolve();
             throw Object.assign(new Error("self-signed certificate"), {

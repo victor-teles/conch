@@ -23,7 +23,9 @@ export function buildPoolOptions(
     bigNumberStrings: true,
     connectTimeout: CONNECT_TIMEOUT_MS,
     database: params.database,
-    dateStrings: false,
+    // Dates as the server writes them: a JavaScript date would move them by this
+    // Mac's time zone.
+    dateStrings: true,
     decimalNumbers: false,
     host: params.host,
     multipleStatements: false,

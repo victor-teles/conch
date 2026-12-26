@@ -1,14 +1,8 @@
-import { SAMPLE_CONNECTION_ID } from "@conch/rpc";
+import { SAMPLE_CONNECTION_ID, SAMPLE_QUESTIONS } from "@conch/rpc";
 
 import type { SchemaInfo, TableItem } from "@/lib/ipc";
 
 export const MAX_FIRST_QUESTIONS = 3;
-
-export const SAMPLE_QUESTIONS = [
-  "Revenue by month this year",
-  "Top 10 customers by total spent",
-  "Orders by status",
-] as const;
 
 export const ROW_COUNT_QUESTION = "How many rows are in each table?";
 

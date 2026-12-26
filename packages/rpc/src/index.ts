@@ -65,7 +65,6 @@ export type { SchemaPeek } from "./sql-run.ts";
 export {
   DEFAULT_CLIPBOARD_LOOKUPS,
   DEFAULT_LAUNCHER_HOTKEY,
-  SAMPLE_CONNECTION_ID,
 } from "./schema.ts";
 export type {
   AvailableUpdate,
@@ -269,6 +268,7 @@ export {
   columnValues,
   formatContextFor,
   formatFor,
+  formatLabel,
   formatScalar,
   formatScalarValue,
   formatTick,
@@ -279,6 +279,14 @@ export {
   toNumber,
 } from "./card-format.ts";
 export type { CardResult, FormatContext, Scalar } from "./card-format.ts";
+export { formatCell } from "./cell-format.ts";
+export { exactText } from "./exact-text.ts";
+export {
+  SAMPLE_CONNECTION_ID,
+  SAMPLE_QUESTIONS,
+  sampleQuestionOf,
+} from "./sample.ts";
+export type { SampleQuestion } from "./sample.ts";
 export {
   DEFAULT_MCP_ROW_LIMIT,
   ListMcpAuditRequest,

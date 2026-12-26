@@ -1,3 +1,8 @@
+import {
+  SAMPLE_CONNECTION_ID,
+  SAMPLE_QUESTIONS,
+  sampleQuestionOf,
+} from "@conch/rpc";
 import { useMemo } from "react";
 
 import type { DatabaseConnection } from "@/lib/connections";
@@ -22,6 +27,7 @@ import { useWidgets } from "@/components/widgets/widgets-provider";
 import { isSqlDatabase } from "@/lib/connections";
 
 import type { ModeView } from "./mode-items";
+import type { Examples } from "./root-items";
 import type { RootNavigation } from "./root-view";
 import type { PreviewTarget } from "./use-root-run";
 
@@ -45,6 +51,7 @@ type CommandNavigation = Pick<
   addSample: (() => void) | null;
   openWelcome: () => void;
   sendFeedback: () => void;
+  revealLog: () => void;
   exportAll: () => void;
   startMode: (prefix: string) => void;
 };
@@ -67,6 +74,31 @@ const appsNote = (query: string, count: number, offered: boolean) =>
         tone: "tip" as const,
       }
     : null;
+
+const examplesFor = (
+  connection: DatabaseConnection | null,
+  aiReady: boolean | null
+): Examples | null =>
+  aiReady === false && connection?.id === SAMPLE_CONNECTION_ID
+    ? { connection, questions: SAMPLE_QUESTIONS }
+    : null;
+
+const askTargetFor = ({
+  aiReady,
+  connection,
+  query,
+}: {
+  aiReady: boolean | null;
+  connection: DatabaseConnection | null;
+  query: string;
+}): DatabaseConnection | null => {
+  const canAsk =
+    aiReady === true ||
+    (aiReady === false &&
+      connection !== null &&
+      sampleQuestionOf(connection.id, query) !== null);
+  return canAsk ? connection : null;
+};
 
 export const useRootSections = ({
   query,
@@ -95,6 +127,7 @@ export const useRootSections = ({
     addSample,
     openWelcome,
     sendFeedback,
+    revealLog,
     exportAll,
     startMode,
   } = navigate;
@@ -117,6 +150,7 @@ export const useRootSections = ({
         openSettings,
         openThemes,
         openWelcome,
+        revealLog,
         sendFeedback,
         startMode,
       }),
@@ -136,6 +170,7 @@ export const useRootSections = ({
       openSettings,
       openThemes,
       openWelcome,
+      revealLog,
       sendFeedback,
       showActivity,
       startMode,
@@ -167,19 +202,30 @@ export const useRootSections = ({
     [input, peek]
   );
 
+  const examples = examplesFor(activeConnection, aiReady);
+  const askTarget = askTargetFor({
+    aiReady,
+    connection: askWith ?? activeConnection,
+    query,
+  });
+
   const view: ModeView =
     input.mode === "search"
       ? {
           note: appsNote(query, apps.length, experimental.enabled),
           sections: buildRootSections({
-            aiSetup: aiReady === false ? aiSetupCommand(openSettings) : null,
+            aiSetup:
+              aiReady === false && !askTarget
+                ? aiSetupCommand(openSettings)
+                : null,
             alerts,
             apps,
-            askWith: aiReady === true ? (askWith ?? activeConnection) : null,
+            askWith: askTarget,
             boards,
             commands,
             connections: state.connections,
             draft: state.draft,
+            examples,
             fallbacks,
             lookup: input.lookup,
             lookupWith: sqlConnection,

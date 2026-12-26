@@ -1,7 +1,7 @@
 import type { CardResult } from "@conch/rpc";
 
 import { redactPii } from "@conch/core/client";
-import { formatFor, formatValue } from "@conch/rpc";
+import { formatFor, formatLabel } from "@conch/rpc";
 
 import type { CardViewKind, ChartModel, ChartRow } from "@/lib/card-data";
 import type { CardSpec, CardView, ChartView } from "@/lib/ipc";
@@ -90,9 +90,10 @@ export const segmentOfRow = (
 };
 
 const displayOf = (filter: DrillFilter, formats: CardSpec["formats"]) =>
-  formatValue(
+  formatLabel(
     filter.value,
-    formatFor({ formats }, filter.column, [filter.value])
+    formatFor({ formats }, filter.column, [filter.value]),
+    "full"
   );
 
 export const segmentLabel = (

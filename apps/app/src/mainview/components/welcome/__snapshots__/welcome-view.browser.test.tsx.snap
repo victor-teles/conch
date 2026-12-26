@@ -929,7 +929,7 @@ exports[`the Ready step > suggests questions and stages the chosen one in the la
                 <span
                   class="truncate"
                 >
-                  Revenue by month this year
+                  Revenue by month over the last 12 months
                 </span>
                 <svg
                   aria-hidden="true"

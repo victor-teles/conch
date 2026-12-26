@@ -11,6 +11,7 @@ import { nodeTlsOptions, resolveTls } from "@conch/core/tls";
 import { Pool as PgPool } from "pg";
 
 import { mapPgError, PostgresPool } from "./pool.ts";
+import { exactTypes } from "./type-parsers.ts";
 
 export function buildPgConfig(
   params: ConnectionParams,
@@ -30,6 +31,19 @@ export function buildPgConfig(
   return config;
 }
 
+// An "error" event nobody listens to ends the process. pg emits one when the
+// server drops a connection, idle or busy; the pool has already discarded it,
+// so the next query opens another, and a query in flight rejects by itself.
+const surviveDroppedConnections = (pool: PgPool, label: string): void => {
+  const report = (error: Error): void => {
+    console.warn(`[${label}] connection dropped: ${error.message}`);
+  };
+  pool.on("error", report);
+  pool.on("connect", (client) => {
+    client.on("error", report);
+  });
+};
+
 export class PostgresDriver implements Driver {
   readonly dbType = "postgresql";
 
@@ -43,6 +57,7 @@ export class PostgresDriver implements Driver {
       connectionTimeoutMillis: 10_000,
       max: 1,
     });
+    surviveDroppedConnections(pool, this.dbType);
     try {
       await pool.query("SELECT 1");
       return {
@@ -67,8 +82,11 @@ export class PostgresDriver implements Driver {
       ...buildPgConfig(params, tls),
       application_name: this.dbType,
       connectionTimeoutMillis: 10_000,
+      keepAlive: true,
       max: 5,
+      types: exactTypes,
     });
+    surviveDroppedConnections(pool, this.dbType);
     try {
       await pool.query("SELECT 1");
     } catch (error) {

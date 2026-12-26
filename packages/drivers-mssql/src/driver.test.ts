@@ -33,6 +33,7 @@ interface FakePool {
   connect: ReturnType<typeof vi.fn>;
   query: ReturnType<typeof vi.fn>;
   close: ReturnType<typeof vi.fn>;
+  on: ReturnType<typeof vi.fn>;
   request: ReturnType<typeof vi.fn>;
 }
 
@@ -54,6 +55,7 @@ const buildFakePool = (
       await Promise.resolve();
       return pool;
     }),
+    on: vi.fn(),
     query: vi.fn(queryImpl),
     request: vi.fn(),
   };
@@ -104,6 +106,46 @@ describe("mssqlDriver.testConnection", () => {
       server: "sql.example.com",
       user: "sa",
     });
+  });
+
+  it.each([
+    [{}, "sql.example.com"],
+    [{ host: "10.0.0.4" }, "sqlserver"],
+    [{ host: "127.0.0.1", tlsServerName: "sql.internal" }, "sql.internal"],
+    [
+      {
+        host: "127.0.0.1",
+        tlsServerName: "sql.internal",
+        trustServerCertificate: false,
+      },
+      "sql.internal",
+    ],
+  ])("never uses an IP address as the TLS name: %o", async (given, name) => {
+    ConnectionPoolMock.mockImplementation(stubReturn(buildFakePool()));
+    await new MssqlDriver().testConnection(params(given));
+    expect(ConnectionPoolMock.mock.calls[0]?.[0].options.serverName).toBe(name);
+  });
+
+  it("asks for a host name to check a certificate by IP address", async () => {
+    await expect(
+      new MssqlDriver().testConnection(
+        params({ host: "10.0.0.4", trustServerCertificate: false })
+      )
+    ).rejects.toMatchObject({ code: "TLS_NAME_REQUIRED" });
+    expect(ConnectionPoolMock).not.toHaveBeenCalled();
+  });
+
+  it("listens for dropped connections, which would end the process", async () => {
+    const warn = vi.spyOn(console, "warn").mockReturnValue();
+    const fake = buildFakePool();
+    ConnectionPoolMock.mockImplementation(stubReturn(fake));
+    await new MssqlDriver().connect("id", params());
+    expect(fake.on).toHaveBeenCalledWith("error", expect.any(Function));
+    fake.on.mock.calls[0]?.[1](new Error("socket closed"));
+    expect(warn).toHaveBeenCalledWith(
+      "[mssql] connection dropped: socket closed"
+    );
+    warn.mockRestore();
   });
 
   it("returns success with non-negative latency on a healthy probe", async () => {

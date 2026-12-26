@@ -6,7 +6,9 @@ import type {
 } from "@conch/core";
 import type { Database as BunDatabase } from "bun:sqlite";
 
+import { DbError } from "@conch/core";
 import { Database } from "bun:sqlite";
+import { existsSync } from "node:fs";
 
 import { mapSqliteError, SqlitePool } from "./pool.ts";
 
@@ -16,10 +18,13 @@ export function resolvePath(params: ConnectionParams): string {
 }
 
 function openDatabase(params: ConnectionParams): BunDatabase {
+  const path = resolvePath(params);
   try {
-    return new Database(resolvePath(params), { create: true, readwrite: true });
+    return new Database(path, { readwrite: true });
   } catch (error) {
-    throw mapSqliteError(error);
+    throw path === ":memory:" || existsSync(path)
+      ? mapSqliteError(error)
+      : new DbError("FILE_NOT_FOUND", `There is no database file at ${path}.`);
   }
 }
 
@@ -42,31 +47,31 @@ function probe(db: BunDatabase): void {
 export class SqliteDriver implements Driver {
   readonly dbType = "sqlite";
 
-  testConnection(params: ConnectionParams): Promise<TestConnectionResult> {
+  async testConnection(
+    params: ConnectionParams
+  ): Promise<TestConnectionResult> {
     const start = performance.now();
     const db = openDatabase(params);
     try {
       probe(db);
-      return Promise.resolve({
+      return await Promise.resolve({
         latencyMs: Math.round(performance.now() - start),
         message: `${this.dbType} connection successful`,
         success: true,
       });
-    } catch (error) {
-      return Promise.reject(mapSqliteError(error));
     } finally {
       safeClose(db);
     }
   }
 
-  connect(_id: string, params: ConnectionParams): Promise<Pool> {
+  async connect(_id: string, params: ConnectionParams): Promise<Pool> {
     const db = openDatabase(params);
     try {
       probe(db);
     } catch (error) {
       safeClose(db);
-      return Promise.reject(mapSqliteError(error));
+      throw error;
     }
-    return Promise.resolve(new SqlitePool(db, this.dbType));
+    return await Promise.resolve(new SqlitePool(db, this.dbType));
   }
 }

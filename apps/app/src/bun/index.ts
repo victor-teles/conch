@@ -10,6 +10,7 @@ import { focusAfterLauncherHides } from "./focus-policy.ts";
 import { readLauncherHotkey } from "./launcher-config.ts";
 import { createLauncher } from "./launcher.ts";
 import { createLinkRouter, urlOfOpenEvent } from "./link-router.ts";
+import { startLogging } from "./log-file.ts";
 import { APPLICATION_MENU, MENU_ACTIONS } from "./menu.ts";
 import { createPanelWindows } from "./panel-windows.ts";
 import { createAppRpcs } from "./rpc.ts";
@@ -19,6 +20,7 @@ const menuActionOf = (event: unknown): string | undefined =>
   (event as { data?: { action?: string } }).data?.action;
 
 async function main(): Promise<void> {
+  startLogging();
   let launcher: LauncherController | null = null;
   let rpcs: ReturnType<typeof createAppRpcs> | null = null;
   const links = createLinkRouter({

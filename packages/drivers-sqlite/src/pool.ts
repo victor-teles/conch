@@ -77,9 +77,12 @@ interface ForeignKeyRow {
 
 function coerceCell(value: unknown): unknown {
   if (typeof value === "bigint") {
-    return value.toString();
+    const asNumber = Number(value);
+    return Number.isSafeInteger(asNumber) ? asNumber : value.toString();
   }
-  return value;
+  return value instanceof Uint8Array
+    ? `0x${Buffer.from(value).toString("hex")}`
+    : value;
 }
 
 function rowsToColumns(
@@ -280,6 +283,7 @@ function runStatement(
       rows: [],
     };
   }
+  stmt.safeIntegers(true);
   const allRows = stmt.values(...params) as unknown[][];
   const { columnTypes } = stmt;
   const isTruncated = allRows.length > maxRows;

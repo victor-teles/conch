@@ -1,6 +1,6 @@
 import type { ReactElement } from "react";
 
-import { formatTick } from "@conch/rpc";
+import { formatLabel, formatTick } from "@conch/rpc";
 import { useCallback } from "react";
 import {
   Area,
@@ -199,7 +199,7 @@ export function CardChart({ view, model, label, animation }: CardChartProps) {
   const { xFormat, yFormat, context } = model;
   const drill = useChartDrill(view, model);
   const x = useCallback(
-    (value: unknown) => formatTick(value, xFormat),
+    (value: unknown) => formatLabel(value, xFormat, "tick"),
     [xFormat]
   );
   const y = useCallback(

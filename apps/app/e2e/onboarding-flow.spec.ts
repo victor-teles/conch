@@ -101,7 +101,12 @@ test.describe("onboarding flow", () => {
       page.getByRole("combobox", { name: "Search commands" })
     ).toBeVisible();
     await expect(
-      page.getByRole("option", { name: /Sample Store/ })
+      page.getByRole("option", { name: /^Sample Store/ })
+    ).toBeVisible();
+    await expect(
+      page
+        .getByRole("group", { name: /^Try asking/ })
+        .getByRole("option", { name: /Orders by status/ })
     ).toBeVisible();
     const [finish] = await ipcCalls(page, "finishOnboarding");
     expect(finish?.payload).toStrictEqual({

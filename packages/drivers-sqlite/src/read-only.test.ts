@@ -12,6 +12,7 @@ const fakeDb = (failing = false) => {
   const statement = {
     columnNames: ["n"],
     columnTypes: ["INTEGER"],
+    safeIntegers: vi.fn(),
     values: vi.fn(() => {
       if (failing) {
         throw Object.assign(new Error("attempt to write a readonly database"), {

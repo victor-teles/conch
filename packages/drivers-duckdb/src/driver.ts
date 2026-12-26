@@ -5,7 +5,9 @@ import type {
   TestConnectionResult,
 } from "@conch/core";
 
+import { DbError } from "@conch/core";
 import { DuckDBInstance } from "@duckdb/node-api";
+import { existsSync } from "node:fs";
 
 import { DuckdbPool, mapDuckdbError } from "./pool";
 
@@ -16,12 +18,27 @@ export function resolvePath(params: ConnectionParams): string {
   return path && path.length > 0 ? path : ":memory:";
 }
 
+const NOT_A_FILE = /^(?::memory:|[a-z][a-z0-9]+:)/i;
+
+// DuckDB creates a database at any path that has none, so a typing mistake
+// would open an empty database.
+function assertFileExists(path: string): void {
+  if (!(NOT_A_FILE.test(path) || existsSync(path))) {
+    throw new DbError(
+      "FILE_NOT_FOUND",
+      `There is no database file at ${path}.`
+    );
+  }
+}
+
 async function openInstance(
   params: ConnectionParams,
   userAgent: string
 ): Promise<DuckDBInstance> {
+  const path = resolvePath(params);
+  assertFileExists(path);
   try {
-    return await DuckDBInstance.create(resolvePath(params), {
+    return await DuckDBInstance.create(path, {
       custom_user_agent: userAgent,
     });
   } catch (error) {

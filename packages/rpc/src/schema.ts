@@ -122,7 +122,6 @@ export type LoginItemStatus =
   | "disabled"
   | "requires-approval"
   | "unavailable";
-export const SAMPLE_CONNECTION_ID = "sample-store";
 
 export const DEFAULT_CLIPBOARD_LOOKUPS = false;
 
@@ -246,6 +245,8 @@ export interface RpcSchema {
     };
 
     sendFeedback: { params: Record<string, never>; response: void };
+    revealLog: { params: Record<string, never>; response: void };
+    reportRendererError: { params: { detail: string }; response: void };
     openWelcome: { params: Record<string, never>; response: void };
     finishOnboarding: { params: FinishOnboardingRequest; response: void };
 

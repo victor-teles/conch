@@ -6,6 +6,7 @@ import type {
   AskParams,
   AskPhase,
   RecentAsk,
+  SampleQuestion,
   SqlRunSource,
 } from "@conch/rpc";
 
@@ -20,7 +21,12 @@ import {
   qualifiedTable,
   quoteIdentifier,
 } from "@conch/core";
-import { chainPrompt, RefineContext, RunSqlParams } from "@conch/rpc";
+import {
+  chainPrompt,
+  RefineContext,
+  RunSqlParams,
+  sampleQuestionOf,
+} from "@conch/rpc";
 import { z } from "zod";
 
 import type { AskPortsDeps } from "./ask-ports.ts";
@@ -34,6 +40,7 @@ import {
   withHistory,
 } from "./ask-ports.ts";
 import { SQL_RUN_UNSUPPORTED_MESSAGE } from "./connection-access.ts";
+import { sampleAnswer } from "./sample-answers.ts";
 
 const askParamsSchema = z.object({
   askId: z.string().min(1).max(100),
@@ -153,6 +160,38 @@ export const createAskService = (deps: AskServiceDeps) => {
     }
   };
 
+  // The sample questions work before an AI provider is set up.
+  const answerFromSample = async (
+    question: SampleQuestion,
+    { askId, connectionId, database, prompt }: AskParams,
+    signal: AbortSignal
+  ): Promise<void> => {
+    const started = performance.now();
+    const input = sampleAnswer(question);
+    let target: QueryTarget;
+    try {
+      target = await openSqlTarget(connectionId, database);
+    } catch (error) {
+      forwardSetupError(askId, error, "run", signal, started);
+      return;
+    }
+    for await (const event of runSql(input, target.ports, signal)) {
+      forward(askId, event, started);
+      if (event.type === "card") {
+        await remember({
+          askedAt: new Date().toISOString(),
+          connectionId,
+          database,
+          dialect: target.dialect,
+          id: askId,
+          prompt,
+          spec: event.spec,
+          sql: input.sql,
+        });
+      }
+    }
+  };
+
   const runQuestion = async (
     params: AskParams,
     signal: AbortSignal
@@ -162,6 +201,13 @@ export const createAskService = (deps: AskServiceDeps) => {
     try {
       ports = await buildAskPorts(deps, params);
     } catch (error) {
+      const question = params.refine
+        ? null
+        : sampleQuestionOf(params.connectionId, params.prompt);
+      if (question && toSetupFailure(error).code === "NO_AI_SETTINGS") {
+        await answerFromSample(question, params, signal);
+        return;
+      }
       forwardSetupError(params.askId, error, "schema", signal, started);
       return;
     }

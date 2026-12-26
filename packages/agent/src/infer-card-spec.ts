@@ -133,10 +133,12 @@ export const inferCardSpec = (
   context: InferContext
 ): CardSpec => {
   const stats = computeColumnStats(data);
+  const view = inferView(stats, data);
   return {
-    formats: inferFormats(stats),
+    // A guess such as "amount means dollars" would misstate values in a table.
+    formats: view.kind === "table" ? {} : inferFormats(stats),
     title: titleFor(context.sql, context.prompt),
     version: CARD_SPEC_VERSION,
-    view: inferView(stats, data),
+    view,
   };
 };
