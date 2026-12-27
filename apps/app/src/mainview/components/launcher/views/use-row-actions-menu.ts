@@ -13,12 +13,14 @@ import { deleteRecentAsk } from "@/lib/ipc";
 
 import type { RootItem } from "./root-items";
 import type { RowAction, RowMenuItem } from "./row-actions";
+import type { TableRootItem } from "./use-root-run";
 
 import { isShownAnswer } from "./root-items";
 import { rowActions } from "./row-actions";
 
 export interface RowActionHandlers {
   runItem: (item: RootItem) => void;
+  previewTable: (item: TableRootItem) => void;
   startSql: (sql: string, target: AskTarget, title?: string) => void;
   dismissAlert: (alert: RootAlert) => void;
   discardDraft: () => void;
@@ -165,6 +167,12 @@ export const useRowActionsMenu = ({
               recentTarget(target.ask),
               target.ask.spec.title
             );
+          }
+          break;
+        }
+        case "preview-table": {
+          if (target.kind === "table") {
+            handlers.previewTable(target);
           }
           break;
         }

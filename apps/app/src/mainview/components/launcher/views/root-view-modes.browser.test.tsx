@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 
-import type { SchemaPeek } from "@/lib/ipc";
+import type { SchemaPeek, TableTarget } from "@/lib/ipc";
 
 import { optionId } from "@/components/launcher/launcher-row";
 import { tableItemId } from "@/components/launcher/schema/table-search";
@@ -32,9 +32,10 @@ const cache = makeConnection({ id: "cache", name: "cache", type: "redis" });
 interface HarnessProps {
   initialQuery: string;
   startSql: (sql: string, target: unknown, title?: string) => void;
+  openTable: (target: TableTarget) => void;
 }
 
-function Harness({ initialQuery, startSql }: HarnessProps) {
+function Harness({ initialQuery, openTable, startSql }: HarnessProps) {
   const [query, setQuery] = useState(initialQuery);
   const inputRef = useRef<HTMLInputElement>(null);
   return (
@@ -57,6 +58,7 @@ function Harness({ initialQuery, startSql }: HarnessProps) {
           openHistory: vi.fn(),
           openImport: vi.fn(),
           openSettings: vi.fn(),
+          openTable,
           openThemes: vi.fn(),
           renameApp: vi.fn(),
           renameBoard: vi.fn(),
@@ -90,13 +92,14 @@ const setup = async ({
   });
   store.active = active ? { connectionId: active, database: null } : null;
   const startSql = vi.fn();
+  const openTable = vi.fn();
   const screen = renderWithConnections(
-    <Harness initialQuery={query} startSql={startSql} />
+    <Harness initialQuery={query} openTable={openTable} startSql={startSql} />
   );
   const input = screen.getByRole("combobox", { name: "Search commands" });
   await expect.element(input).toBeVisible();
   await input.click();
-  return { input, peek, screen, startSql, store };
+  return { input, openTable, peek, screen, startSql, store };
 };
 
 const chip = (screen: Awaited<ReturnType<typeof setup>>["screen"]) =>
@@ -174,9 +177,32 @@ describe("table mode", () => {
     ).toMatchSnapshot();
   });
 
-  it("previews the selected table's rows through raw SQL", async () => {
-    const { startSql } = await setup({ query: "#ord" });
+  it("opens the selected table", async () => {
+    const { openTable, startSql } = await setup({ query: "#ord" });
     await userEvent.keyboard("{Enter}");
+    expect(openTable).toHaveBeenCalledWith({
+      connectionId: "analytics",
+      schema: "public",
+      table: "orders",
+    });
+    expect(startSql).not.toHaveBeenCalled();
+  });
+
+  it("previews rows as SQL where tables cannot open", async () => {
+    const { openTable, screen, startSql } = await setup({
+      peekSchema: () => ({ ...demoSchemaPeek(), dialect: "clickhouse" }),
+      query: "#ord",
+    });
+    await expect.element(screen.getByText("Preview Rows")).toBeVisible();
+    await userEvent.keyboard("{Enter}");
+    expect(openTable).not.toHaveBeenCalled();
+    expect(startSql).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the SQL preview in the actions menu", async () => {
+    const { screen, startSql } = await setup({ query: "#ord" });
+    await userEvent.keyboard("{Meta>}k{/Meta}");
+    await screen.getByText("Preview as SQL").click();
     expect(startSql).toHaveBeenCalledWith(
       'SELECT * FROM "public"."orders" LIMIT 50',
       { connectionId: "analytics", database: null },

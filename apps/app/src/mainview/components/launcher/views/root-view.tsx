@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AskTarget } from "@/components/ask/use-ask";
 import type { StagedLinkControls } from "@/components/launcher/links/staged-link";
 import type { RootAlert } from "@/components/watches/use-alerts";
-import type { LookupValue, ParamValues } from "@/lib/ipc";
+import type { LookupValue, ParamValues, TableTarget } from "@/lib/ipc";
 
 import { useBoardList } from "@/components/board/use-board-list";
 import { useExport } from "@/components/bundle/use-export";
@@ -75,6 +75,7 @@ export interface RootNavigation extends Omit<
   newSourceWidget: () => void;
   openActivity: () => void;
   openThemes: () => void;
+  openTable: (target: TableTarget) => void;
   buildApp: (prompt: string, connectionId: string | null) => void;
 }
 
@@ -106,6 +107,7 @@ export function RootView({
   const {
     editConnection: onEditConnection,
     openBoard,
+    openTable,
     runWidget,
     openApp,
     buildApp,
@@ -200,7 +202,7 @@ export function RootView({
     },
     [acknowledge, runWidget]
   );
-  const { runById, runItem } = useRootRun({
+  const { previewTable, runById, runItem } = useRootRun({
     ask: linkedAsk,
     buildApp,
     items,
@@ -209,6 +211,7 @@ export function RootView({
     openApp,
     openBoard,
     openDraft: openNewConnection,
+    openTable,
     preview: view.tables?.preview ?? null,
     runWidget,
     startLookup: lookup.start,
@@ -236,11 +239,20 @@ export function RootView({
       discardDraft,
       dismissAlert,
       focusColumns,
+      previewTable,
       recentsChanged: refresh,
       runItem,
       startSql: ask.startSql,
     }),
-    [ask.startSql, discardDraft, dismissAlert, focusColumns, refresh, runItem]
+    [
+      ask.startSql,
+      discardDraft,
+      dismissAlert,
+      focusColumns,
+      previewTable,
+      refresh,
+      runItem,
+    ]
   );
   const lastAnswerId = ask.lastAnswerId ?? null;
   const menus = useRootMenus({

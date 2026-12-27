@@ -3,6 +3,7 @@ import type {
   DatabaseConnection,
   GuardedWrite,
   Pool,
+  RowWrite,
 } from "@conch/core";
 import type {
   ActionOutcome,
@@ -37,6 +38,12 @@ export type ResolvedCall =
       maxAffectedRows: number;
     }
   | {
+      kind: "rows";
+      connectionId: string;
+      database: string | null;
+      writes: RowWrite[];
+    }
+  | {
       kind: "mcp";
       serverId: string;
       tool: string;
@@ -49,6 +56,8 @@ export type ResolvedCall =
       url: string;
       body: unknown;
     };
+
+type SqlWriteCall = Extract<ResolvedCall, { kind: "rows" | "sql" }>;
 
 export interface WritablePool {
   pool: Pool & GuardedWrite;
@@ -134,30 +143,34 @@ const toolError = (raw: unknown): string | null => {
 type Success = Omit<Extract<ActionOutcome, { ok: true }>, "durationMs">;
 
 export const createActionExecutor = (deps: ActionExecutorDeps) => {
-  const runSql = async (
-    call: Extract<ResolvedCall, { kind: "sql" }>,
-    signal: AbortSignal
-  ): Promise<Success> => {
+  const openWritable = async (call: SqlWriteCall): Promise<WritablePool> => {
     const connection = await deps.findConnection(call.connectionId);
     if (!connection) {
       throw missing("This action's connection");
     }
-    const { pool, schema } = await deps.openWritablePool(
-      connection,
-      call.database
-    );
-    if (!supportsGuardedWrites(pool)) {
+    const target = await deps.openWritablePool(connection, call.database);
+    if (!supportsGuardedWrites(target.pool)) {
       throw writesUnavailable();
     }
-    const { affectedRows } = await pool.executeWrite(
-      call.statement,
-      call.params,
-      {
-        maxAffectedRows: call.maxAffectedRows,
-        schema,
-        signal: AbortSignal.any([signal, AbortSignal.timeout(SQL_TIMEOUT_MS)]),
-      }
-    );
+    return target;
+  };
+
+  const runWrite = async (
+    call: SqlWriteCall,
+    signal: AbortSignal
+  ): Promise<Success> => {
+    const { pool, schema } = await openWritable(call);
+    const options = {
+      schema,
+      signal: AbortSignal.any([signal, AbortSignal.timeout(SQL_TIMEOUT_MS)]),
+    };
+    const { affectedRows } =
+      call.kind === "rows"
+        ? await pool.executeRowWrites(call.writes, options)
+        : await pool.executeWrite(call.statement, call.params, {
+            ...options,
+            maxAffectedRows: call.maxAffectedRows,
+          });
     return {
       affectedRows,
       ok: true,
@@ -216,8 +229,9 @@ export const createActionExecutor = (deps: ActionExecutorDeps) => {
         await deps.openUrl(call.url);
         return { ok: true, summary: "Opened in browser" };
       }
+      case "rows":
       case "sql": {
-        return await runSql(call, signal);
+        return await runWrite(call, signal);
       }
       case "mcp": {
         return await runMcp(call, signal);

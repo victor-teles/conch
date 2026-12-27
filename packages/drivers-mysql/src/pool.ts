@@ -11,6 +11,8 @@ import type {
   GuardedWriteOptions,
   IndexItem,
   Pool,
+  RowWrite,
+  RowWriteOptions,
   SchemaInfo,
 } from "@conch/core";
 import type {
@@ -22,6 +24,7 @@ import type {
 } from "mysql2/promise";
 
 import {
+  applyRowWrites,
   DbError,
   parseMysql,
   tooManyRows,
@@ -190,11 +193,45 @@ export class MysqlPool implements Pool, GuardedWrite {
     }
   }
 
-  async executeWrite(
+  executeWrite(
     sql: string,
     params: BindValue[],
-    { schema, maxAffectedRows, signal }: GuardedWriteOptions
+    { maxAffectedRows, ...options }: GuardedWriteOptions
   ): Promise<{ affectedRows: number }> {
+    return this.#inWriteTransaction(options, async (conn) => {
+      const affectedRows = await writeRows(conn, sql, params);
+      if (affectedRows > maxAffectedRows) {
+        throw tooManyRows(affectedRows, maxAffectedRows);
+      }
+      return { affectedRows };
+    });
+  }
+
+  executeRowWrites(
+    writes: readonly RowWrite[],
+    options: RowWriteOptions
+  ): Promise<{ affectedRows: number }> {
+    return this.#inWriteTransaction(options, (conn) =>
+      applyRowWrites(
+        writes,
+        {
+          read: async (sql, params) => {
+            const [rows] = await runStatement(conn, sql, params);
+            return Array.isArray(rows)
+              ? (rows as unknown[][]).map(jsonifyRow)
+              : [];
+          },
+          write: (sql, params) => writeRows(conn, sql, params),
+        },
+        options.signal
+      )
+    );
+  }
+
+  async #inWriteTransaction<T>(
+    { schema, signal }: RowWriteOptions,
+    work: (conn: PoolConnection) => Promise<T>
+  ): Promise<T> {
     const conn = await this.#pool.getConnection();
     const release = bindAbort(conn, signal);
     try {
@@ -204,19 +241,12 @@ export class MysqlPool implements Pool, GuardedWrite {
       }
       await conn.query("START TRANSACTION");
       try {
-        const [result] = await conn.execute<ResultSetHeader>(
-          { sql, timeout: WRITE_STATEMENT_TIMEOUT_MS },
-          params
-        );
-        const { affectedRows } = result;
-        if (affectedRows > maxAffectedRows) {
-          throw tooManyRows(affectedRows, maxAffectedRows);
-        }
+        const result = await work(conn);
         if (signal.aborted) {
           throw DbError.cancelled();
         }
         await conn.query("COMMIT");
-        return { affectedRows };
+        return result;
       } catch (error) {
         if (!signal.aborted) {
           await conn.query("ROLLBACK").catch(() => null);
@@ -352,6 +382,18 @@ function runStatement(
     return conn.query<RowDataPacket[]>({ rowsAsArray: true, sql });
   }
   return conn.execute<RowDataPacket[]>({ rowsAsArray: true, sql }, params);
+}
+
+async function writeRows(
+  conn: PoolConnection,
+  sql: string,
+  params: BindValue[]
+): Promise<number> {
+  const [result] = await conn.execute<ResultSetHeader>(
+    { sql, timeout: WRITE_STATEMENT_TIMEOUT_MS },
+    params
+  );
+  return result.affectedRows;
 }
 
 async function queryReadOnly(

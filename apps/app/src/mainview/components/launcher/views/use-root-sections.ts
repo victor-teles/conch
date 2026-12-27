@@ -1,3 +1,4 @@
+import { supportsTableRows } from "@conch/core/client";
 import {
   SAMPLE_CONNECTION_ID,
   SAMPLE_QUESTIONS,
@@ -241,6 +242,7 @@ export const useRootSections = ({
           connections: state.connections,
           input,
           tables,
+          tablesOpen: supportsTableRows(peek?.dialect ?? null),
         });
 
   const preview: PreviewTarget | null =

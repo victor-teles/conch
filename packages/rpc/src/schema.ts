@@ -70,6 +70,11 @@ import type {
 } from "./source-config.ts";
 import type { RunSqlParams, SchemaPeek } from "./sql-run.ts";
 import type {
+  OpenTableRequest,
+  PrepareRowChangesRequest,
+  TablePage,
+} from "./table-edit.ts";
+import type {
   ImportThemeResult,
   Theme,
   ThemeDraft,
@@ -434,6 +439,11 @@ export interface RpcSchema {
     prepareAction: { params: PrepareActionRequest; response: ActionPreview };
     executeAction: { params: { token: string }; response: ActionOutcome };
     discardActionToken: { params: { token: string }; response: void };
+    openTable: { params: OpenTableRequest; response: TablePage };
+    prepareRowChanges: {
+      params: PrepareRowChangesRequest;
+      response: ActionPreview;
+    };
     proposeAction: { params: ProposeActionRequest; response: ActionProposal };
     listWritePermissions: {
       params: Record<string, never>;

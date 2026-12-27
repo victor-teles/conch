@@ -29,6 +29,27 @@ Conch is built for the keyboard. Press `Cmd + K` on any row to see what else it 
 | `Cmd + Shift + S` | Save as a widget with inputs      |
 | `Esc`             | Stop a running answer             |
 
+## Table rows
+
+Press `#`, choose a table, and press `Enter`.
+
+| Shortcut              | Action                                     |
+| --------------------- | ------------------------------------------ |
+| Arrow keys            | Move between cells                         |
+| `Enter`, or just type | Edit the cell                              |
+| `Tab` / `Shift + Tab` | Keep the cell and move to the next or last |
+| `Backspace`           | Set the cell to `NULL`                     |
+| `Cmd + N`             | Add a row                                  |
+| `Cmd + Backspace`     | Delete the row, or keep it after all       |
+| `Cmd + Z`             | Undo                                       |
+| `Cmd + S`             | Review every change and save               |
+| `Cmd + F`             | Filter the rows                            |
+| `Cmd + ]` / `Cmd + [` | Next or previous page                      |
+| `Cmd + R`             | Reload                                     |
+| `Cmd + C`             | Copy the cell                              |
+| `Cmd + Shift + C`     | Copy the row as JSON                       |
+| `Esc`                 | Go back (twice when changes are unsaved)   |
+
 ## Boards
 
 | Shortcut                  | Action                                              |

@@ -51,7 +51,22 @@ export interface GuardedWriteOptions {
   signal: AbortSignal;
 }
 
+export type RowWriteOptions = Omit<GuardedWriteOptions, "maxAffectedRows">;
+
 export const WRITE_STATEMENT_TIMEOUT_MS = 15_000;
+
+// The row as it was loaded. A write is refused when a fresh read differs.
+export interface RowCheck {
+  sql: string;
+  params: BindValue[];
+  expected: unknown[];
+}
+
+export interface RowWrite {
+  sql: string;
+  params: BindValue[];
+  check: RowCheck | null;
+}
 
 // A separate capability, never a Pool flag: read paths hold a Pool and can't
 // reach a write. Drivers run the statement in a transaction and roll back
@@ -61,6 +76,11 @@ export interface GuardedWrite {
     sql: string,
     params: BindValue[],
     options: GuardedWriteOptions
+  ): Promise<{ affectedRows: number }>;
+  // Each write must change exactly one row; all of them commit, or none do.
+  executeRowWrites(
+    writes: readonly RowWrite[],
+    options: RowWriteOptions
   ): Promise<{ affectedRows: number }>;
 }
 

@@ -280,6 +280,16 @@ export {
 } from "./card-format.ts";
 export type { CardResult, FormatContext, Scalar } from "./card-format.ts";
 export { formatCell } from "./cell-format.ts";
+export {
+  MAX_ROW_CHANGES,
+  MAX_TABLE_FILTER,
+  OpenTableRequest,
+  PrepareRowChangesRequest,
+  RowChange,
+  TABLE_PAGE_ROWS,
+  TableTarget,
+} from "./table-edit.ts";
+export type { TableColumn, TableEditing, TablePage } from "./table-edit.ts";
 export { exactText } from "./exact-text.ts";
 export {
   SAMPLE_CONNECTION_ID,

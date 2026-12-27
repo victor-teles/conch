@@ -11,6 +11,8 @@ import type {
   GuardedWriteOptions,
   IndexItem,
   Pool,
+  RowWrite,
+  RowWriteOptions,
   SchemaInfo,
 } from "@conch/core";
 import type {
@@ -22,6 +24,7 @@ import type {
 } from "pg";
 
 import {
+  applyRowWrites,
   DbError,
   guardDestructive,
   parsePostgres,
@@ -165,11 +168,43 @@ export class PostgresPool implements Pool, GuardedWrite {
     }
   }
 
-  async executeWrite(
+  executeWrite(
     sql: string,
     params: BindValue[],
-    { schema, maxAffectedRows, signal }: GuardedWriteOptions
+    { maxAffectedRows, ...options }: GuardedWriteOptions
   ): Promise<{ affectedRows: number }> {
+    return this.#inWriteTransaction(options, async (client) => {
+      const affectedRows = await writeRows(client, sql, params);
+      if (affectedRows > maxAffectedRows) {
+        throw tooManyRows(affectedRows, maxAffectedRows);
+      }
+      return { affectedRows };
+    });
+  }
+
+  executeRowWrites(
+    writes: readonly RowWrite[],
+    options: RowWriteOptions
+  ): Promise<{ affectedRows: number }> {
+    return this.#inWriteTransaction(options, (client) =>
+      applyRowWrites(
+        writes,
+        {
+          read: async (sql, params) => {
+            const result = await runSingle(client, toArrayQuery(sql, params));
+            return result.rows.map(jsonifyRow);
+          },
+          write: (sql, params) => writeRows(client, sql, params),
+        },
+        options.signal
+      )
+    );
+  }
+
+  async #inWriteTransaction<T>(
+    { schema, signal }: RowWriteOptions,
+    work: (client: PoolClient) => Promise<T>
+  ): Promise<T> {
     const client = await this.#pool.connect();
     const release = bindAbort(client, signal);
     try {
@@ -182,23 +217,12 @@ export class PostgresPool implements Pool, GuardedWrite {
           validateSchemaName(schema);
           await client.query(`SET LOCAL search_path TO "${schema}"`);
         }
-        const result = await runSingle(client, {
-          rowMode: "array",
-          text: sql,
-          values: params,
-        });
-        if (result.rowCount === null) {
-          throw multipleResults();
-        }
-        const affectedRows = result.rowCount;
-        if (affectedRows > maxAffectedRows) {
-          throw tooManyRows(affectedRows, maxAffectedRows);
-        }
+        const result = await work(client);
         if (signal.aborted) {
           throw DbError.cancelled();
         }
         await client.query("COMMIT");
-        return { affectedRows };
+        return result;
       } catch (error) {
         if (!signal.aborted) {
           await client.query("ROLLBACK").catch(NOOP);
@@ -317,6 +341,22 @@ async function runSingle(
     throw multipleResults();
   }
   return result as QueryArrayResult;
+}
+
+async function writeRows(
+  client: PoolClient,
+  sql: string,
+  params: BindValue[]
+): Promise<number> {
+  const { rowCount } = await runSingle(client, {
+    rowMode: "array",
+    text: sql,
+    values: params,
+  });
+  if (rowCount === null) {
+    throw multipleResults();
+  }
+  return rowCount;
 }
 
 async function queryReadOnly(

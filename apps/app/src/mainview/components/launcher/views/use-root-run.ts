@@ -5,7 +5,7 @@ import { useCallback } from "react";
 
 import type { RootAlert } from "@/components/watches/use-alerts";
 import type { DatabaseConnection } from "@/lib/connections";
-import type { LookupValue, ParamValues } from "@/lib/ipc";
+import type { LookupValue, ParamValues, TableTarget } from "@/lib/ipc";
 
 import type { RootItem } from "./root-items";
 import type { RootAskActions } from "./root-view";
@@ -24,12 +24,15 @@ interface UseRootRunOptions {
   preview: PreviewTarget | null;
   runWidget: (widgetId: string, values: ParamValues) => void;
   openBoard: (boardId: string) => void;
+  openTable: (target: TableTarget) => void;
   openApp: (appId: string) => void;
   buildApp: (prompt: string, connectionId: string | null) => void;
   openAlert: (alert: RootAlert) => void;
   onActivate: (connection: DatabaseConnection) => void;
   openDraft: () => void;
 }
+
+export type TableRootItem = Extract<RootItem, { kind: "table" }>;
 
 const targetOf = (connectionId: string, database: string | null = null) => ({
   connectionId,
@@ -43,6 +46,7 @@ export const useRootRun = ({
   preview,
   runWidget,
   openBoard,
+  openTable,
   openApp,
   buildApp,
   openAlert,
@@ -50,6 +54,18 @@ export const useRootRun = ({
   openDraft,
 }: UseRootRunOptions) => {
   const { start, startSql, reopen, lastAnswerId } = ask;
+  const previewTable = useCallback(
+    ({ schema, table }: TableRootItem) => {
+      if (preview) {
+        startSql(
+          previewSql(preview.dialect, schema, table.name),
+          targetOf(preview.connectionId),
+          table.name
+        );
+      }
+    },
+    [preview, startSql]
+  );
   const runItem = useCallback(
     (item: RootItem | null | undefined) => {
       switch (item?.kind) {
@@ -66,13 +82,14 @@ export const useRootRun = ({
           return;
         }
         case "table": {
-          if (preview) {
-            const sql = previewSql(
-              preview.dialect,
-              item.schema,
-              item.table.name
-            );
-            startSql(sql, targetOf(preview.connectionId), item.table.name);
+          if (preview && item.opens) {
+            openTable({
+              connectionId: preview.connectionId,
+              schema: item.schema,
+              table: item.table.name,
+            });
+          } else {
+            previewTable(item);
           }
           return;
         }
@@ -132,6 +149,8 @@ export const useRootRun = ({
       openApp,
       openBoard,
       openDraft,
+      openTable,
+      previewTable,
       preview,
       reopen,
       runWidget,
@@ -144,5 +163,5 @@ export const useRootRun = ({
     (id: string) => runItem(items.find((item) => item.id === id)),
     [items, runItem]
   );
-  return { runById, runItem };
+  return { previewTable, runById, runItem };
 };

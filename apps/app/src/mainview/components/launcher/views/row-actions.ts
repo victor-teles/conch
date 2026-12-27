@@ -29,6 +29,7 @@ export type RowActionId =
   | "copy-table"
   | "show-columns"
   | "run-sql"
+  | "preview-table"
   | "remove-recent"
   | "dismiss-alert"
   | "discard-draft";
@@ -59,7 +60,7 @@ const PRIMARY_LABELS: Record<
   lookup: "Find",
   recent: "Ask Again",
   sql: "Run",
-  table: "Preview Rows",
+  table: "Open",
 };
 
 const primary = (item: RowMenuItem): RowAction => {
@@ -76,6 +77,7 @@ const copy = (
   keys?: readonly string[]
 ): RowAction => ({ icon: ClipboardCopyIcon, id, keys, label, tone: "default" });
 
+export const PREVIEW_ROWS_LABEL = "Preview Rows";
 export const SHOW_ANSWER_LABEL = "Show Answer";
 
 interface RowActionContext {
@@ -103,17 +105,27 @@ export const rowActions = (
       return [run, copy("copy-value", "Copy Value", SECOND_KEYS)];
     }
     case "table": {
-      return [
-        run,
-        copy("copy-table", "Copy Table Name", SECOND_KEYS),
-        {
-          icon: Columns3Icon,
-          id: "show-columns",
-          keys: ["⌘", "↓"],
-          label: "Show Columns",
-          tone: "default",
-        },
-      ];
+      const columns: RowAction = {
+        icon: Columns3Icon,
+        id: "show-columns",
+        keys: ["⌘", "↓"],
+        label: "Show Columns",
+        tone: "default",
+      };
+      const copyName = copy("copy-table", "Copy Table Name", SECOND_KEYS);
+      return item.opens
+        ? [
+            run,
+            copyName,
+            columns,
+            {
+              icon: PlayIcon,
+              id: "preview-table",
+              label: "Preview as SQL",
+              tone: "default",
+            },
+          ]
+        : [{ ...run, label: PREVIEW_ROWS_LABEL }, copyName, columns];
     }
     case "recent": {
       return [

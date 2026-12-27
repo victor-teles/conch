@@ -1,7 +1,7 @@
 import type { MouseEvent } from "react";
 
 import { motion } from "motion/react";
-import { useCallback } from "react";
+import { useCallback, useEffect, useRef } from "react";
 
 import { KeyCombo } from "@/components/launcher/key-combo";
 import { Pressable } from "@/components/motion/pressable";
@@ -31,6 +31,10 @@ export function SheetButtons({
   onClose,
 }: SheetButtonsProps) {
   const { reduced, fadeIn } = useMotionPreset();
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  // The sheet starts below the panel, and scrolling to the button would drag
+  // the whole panel up with it.
+  useEffect(() => cancelRef.current?.focus({ preventScroll: true }), []);
   const handleConfirm = useCallback(
     (event: MouseEvent<HTMLButtonElement>) => {
       if (event.detail > 0 && enabled && state === "confirm") {
@@ -40,14 +44,14 @@ export function SheetButtons({
     [enabled, onConfirm, state]
   );
   return (
-    <div className="flex items-center justify-end gap-2 pt-3">
+    <div className="sticky -bottom-14 -mx-4 -mb-14 flex items-center justify-end gap-2 bg-(--panel-solid) px-4 pt-3 pb-14 backdrop-blur-xl">
       <Pressable
-        autoFocus
         className={cn(
           BUTTON,
           "bg-row-hover text-foreground hover:bg-row-active"
         )}
         onClick={onClose}
+        ref={cancelRef}
       >
         {state === "done" ? "Done" : "Cancel"}
         <KeyCombo keys={["esc"]} />

@@ -51,6 +51,7 @@ interface ModeViewInput {
   connections: readonly DatabaseConnection[];
   active: DatabaseConnection | null;
   tables: readonly CatalogTable[];
+  tablesOpen: boolean;
 }
 
 export const modeView = ({
@@ -58,6 +59,7 @@ export const modeView = ({
   connections,
   active,
   tables,
+  tablesOpen,
 }: ModeViewInput): ModeView => {
   if (input.mode === "connection") {
     const items = connectionItems(connections, input.needle);
@@ -80,6 +82,7 @@ export const modeView = ({
     const items: RootItem[] = tables.map((entry) => ({
       id: entry.id,
       kind: "table",
+      opens: tablesOpen,
       schema: entry.schema,
       table: entry.table,
     }));

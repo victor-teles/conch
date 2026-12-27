@@ -33,6 +33,20 @@ if (!command) {
   throw new Error("missing command");
 }
 
+const tableItem = {
+  id: "table-orders",
+  kind: "table" as const,
+  opens: true,
+  schema: "public",
+  table: {
+    columns: [],
+    foreignKeys: [],
+    indexes: [],
+    name: "orders",
+    rowEstimate: null,
+  },
+};
+
 const ITEMS: RowMenuItem[] = [
   { connection, id: "ask", kind: "ask", prompt: "revenue" },
   { connection, id: "sql", kind: "sql", sql: "select 1" },
@@ -43,18 +57,7 @@ const ITEMS: RowMenuItem[] = [
     origin: "typed",
     value: { kind: "email", value: "ada@example.com" },
   },
-  {
-    id: "table-orders",
-    kind: "table",
-    schema: "public",
-    table: {
-      columns: [],
-      foreignKeys: [],
-      indexes: [],
-      name: "orders",
-      rowEstimate: null,
-    },
-  },
+  tableItem,
   { ask: makeRecent(), id: "recent-1", kind: "recent" },
   {
     alert: {
@@ -94,7 +97,7 @@ describe("rowActions", () => {
     ["ask", ["Ask", "Copy Prompt"]],
     ["sql", ["Run", "Copy SQL"]],
     ["lookup", ["Find", "Copy Value"]],
-    ["table", ["Preview Rows", "Copy Table Name", "Show Columns"]],
+    ["table", ["Open", "Copy Table Name", "Show Columns", "Preview as SQL"]],
     [
       "recent",
       [
@@ -125,6 +128,14 @@ describe("rowActions", () => {
       rowActions(itemOf(kind), { sqlRunnable: true })
     );
     expect(second?.label).toBe(label);
+  });
+
+  it("only previews tables of an engine that cannot open them", () => {
+    expect(labelsOf({ ...tableItem, opens: false })).toStrictEqual([
+      "Preview Rows",
+      "Copy Table Name",
+      "Show Columns",
+    ]);
   });
 
   it("disables Run SQL when the stored SQL cannot run", () => {

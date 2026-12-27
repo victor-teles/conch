@@ -60,6 +60,7 @@ function Harness({
         openHistory: onOpenHistory,
         openImport: vi.fn(),
         openSettings: onOpenSettings,
+        openTable: vi.fn(),
         openThemes: vi.fn(),
         renameApp: vi.fn(),
         renameBoard: vi.fn(),

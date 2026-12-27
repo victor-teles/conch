@@ -254,7 +254,7 @@ const CLICKHOUSE_TYPES = {
   value: "String",
 } as const;
 
-const markerFor = (
+export const markerFor = (
   dialect: DialectType,
   position: number,
   kind: keyof typeof CLICKHOUSE_TYPES

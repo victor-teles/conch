@@ -31,6 +31,7 @@ describe("modeView", () => {
       connections,
       input: { mode: "sql", sql: "select 1" },
       tables: [],
+      tablesOpen: true,
     });
     expect(result.sections).toMatchObject([
       {
@@ -49,6 +50,7 @@ describe("modeView", () => {
         connections,
         input: { mode: "sql", sql: "" },
         tables: [],
+        tablesOpen: true,
       })
     ).toStrictEqual({
       note: {
@@ -63,7 +65,13 @@ describe("modeView", () => {
     [{ mode: "sql", sql: "select 1" }, "Pick a connection to run SQL"],
     [{ mode: "table", needle: "" }, "Pick a connection to browse tables"],
   ] as const)("asks for a connection in %o", (input, label) => {
-    const result = modeView({ active: null, connections, input, tables: [] });
+    const result = modeView({
+      active: null,
+      connections,
+      input,
+      tables: [],
+      tablesOpen: true,
+    });
     expect(result.sections[0]?.label).toBe(label);
     expect(itemKinds(result)).toStrictEqual([
       "connection",
@@ -79,6 +87,7 @@ describe("modeView", () => {
         connections: [],
         input: { mode: "sql", sql: "x" },
         tables: [],
+        tablesOpen: true,
       }).note
     ).toStrictEqual({ text: "Add a connection first.", tone: "hint" });
   });
@@ -88,7 +97,13 @@ describe("modeView", () => {
     [{ mode: "table", needle: "" }, "Table peek works with SQL databases."],
   ] as const)("declines %o on a non-SQL engine", (input, text) => {
     expect(
-      modeView({ active: cache, connections, input, tables: [] })
+      modeView({
+        active: cache,
+        connections,
+        input,
+        tables: [],
+        tablesOpen: true,
+      })
     ).toStrictEqual({ note: { text, tone: "unsupported" }, sections: [] });
   });
 
@@ -98,11 +113,13 @@ describe("modeView", () => {
       connections,
       input: { mode: "table", needle: "ord" },
       tables: [{ id: "table-public.orders", schema: "public", table: orders }],
+      tablesOpen: true,
     });
     expect(result.sections[0]?.items).toStrictEqual([
       {
         id: "table-public.orders",
         kind: "table",
+        opens: true,
         schema: "public",
         table: orders,
       },
@@ -116,6 +133,7 @@ describe("modeView", () => {
         connections,
         input: { mode: "table", needle: "zz" },
         tables: [],
+        tablesOpen: true,
       }).sections
     ).toStrictEqual([]);
   });
@@ -126,6 +144,7 @@ describe("modeView", () => {
       connections,
       input: { mode: "connection", needle: "bil" },
       tables: [],
+      tablesOpen: true,
     });
     expect(result.sections[0]?.label).toBe("Switch connection");
     expect(result.sections[0]?.items.map((item) => item.id)).toStrictEqual([

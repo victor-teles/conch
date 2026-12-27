@@ -12,6 +12,7 @@ The first release of Conch as a database launcher. Earlier versions (0.0.x, name
 - Ask a question in plain words and get a chart, a KPI or a table, with the SQL shown and run read-only.
 - Refine an answer in place, drill into a segment, and see the assumptions the SQL made.
 - `>` runs your own SQL read-only, `#` browses tables, `@` switches connection, and pasting an id or an email finds every table that holds it.
+- Open a table with `#` and edit it: page and filter the rows, change cells, add and delete rows, then review every change and save them together. Works on PostgreSQL, MySQL, SQL Server, SQLite and DuckDB tables with a primary key.
 - Widgets: saved answers with typed inputs that run again without the AI.
 - Boards: windows of widgets that refresh on a schedule.
 - Watches: a widget's value in the menu bar, and a notification when it crosses a line you set.

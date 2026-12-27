@@ -10,7 +10,7 @@ import type { RootAlert } from "@/components/watches/use-alerts";
 import type { RootItem } from "./root-items";
 
 import { isShownAnswer } from "./root-items";
-import { SHOW_ANSWER_LABEL } from "./row-actions";
+import { PREVIEW_ROWS_LABEL, SHOW_ANSWER_LABEL } from "./row-actions";
 
 const ACTIONS_HINT: FooterHint = { keys: ["⌘", "K"], label: "Actions" };
 const INPUTS_HINT: FooterHint = { keys: ["⇥"], label: "Inputs" };
@@ -191,7 +191,10 @@ const footerBase = (
       return { actionLabel: "Find", hints: [] };
     }
     case "table": {
-      return { actionLabel: "Preview rows", hints: [COLUMNS_HINT] };
+      return {
+        actionLabel: selected.opens ? "Open" : PREVIEW_ROWS_LABEL,
+        hints: [COLUMNS_HINT],
+      };
     }
     case "ask": {
       return { actionLabel: "Ask", hints: [] };

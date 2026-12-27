@@ -20,3 +20,11 @@ Conch never asks for an SSH password or key passphrase:
 ## Agents (MCP)
 
 Conch can serve the connections you choose to local agents such as Claude Code and Cursor over MCP. It is off until you turn it on, and it is read-only. Agents never see your credentials and never write SQL themselves: they ask questions and run your saved widgets through the same guard the launcher uses. Every call is listed in an audit log.
+
+## Editing rows
+
+Press `#`, choose a table and press `Enter` to open its rows. Conch asks once per connection before it allows changes; to turn them off again, edit the connection and clear **Allow write actions**.
+
+Changes wait in the table until you press `Cmd + S`. Conch then shows every statement and value, and runs them in one transaction after you confirm: either all of them are saved or none. If someone else changed a row since you opened it, the save stops and tells you.
+
+Rows can be edited in PostgreSQL, MySQL, SQL Server, SQLite and DuckDB tables that have a primary key. Without one, a table opens read-only.

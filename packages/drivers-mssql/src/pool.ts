@@ -11,9 +11,12 @@ import type {
   GuardedWriteOptions,
   IndexItem,
   Pool,
+  RowWrite,
+  RowWriteOptions,
   SchemaInfo,
   SchemaItem,
   TableItem,
+  TabularResult,
   ViewItem,
 } from "@conch/core";
 import type {
@@ -24,6 +27,7 @@ import type {
 } from "mssql";
 
 import {
+  applyRowWrites,
   DbError,
   tooManyRows,
   validateSchemaName,
@@ -131,6 +135,11 @@ function isYes(value: unknown): boolean {
 function quoteIdentifier(name: string): string {
   return `[${name.replaceAll("]", "]]")}]`;
 }
+
+type RunInTransaction = (
+  sql: string,
+  params: BindValue[]
+) => Promise<{ rows: unknown[][]; rowsAffected: number[] }>;
 
 export class MssqlPool implements Pool, GuardedWrite {
   readonly dialect: DialectType = "tsql";
@@ -245,11 +254,48 @@ export class MssqlPool implements Pool, GuardedWrite {
     }
   }
 
-  async executeWrite(
+  executeWrite(
     sql: string,
     params: BindValue[],
-    { schema, maxAffectedRows, signal }: GuardedWriteOptions
+    { maxAffectedRows, ...options }: GuardedWriteOptions
   ): Promise<{ affectedRows: number }> {
+    return this.#inWriteTransaction(options, async (run) => {
+      const { rowsAffected } = await run(sql, params);
+      const affectedRows = rowsAffected.reduce((sum, count) => sum + count, 0);
+      if (affectedRows > maxAffectedRows) {
+        throw tooManyRows(affectedRows, maxAffectedRows);
+      }
+      return { affectedRows };
+    });
+  }
+
+  executeRowWrites(
+    writes: readonly RowWrite[],
+    options: RowWriteOptions
+  ): Promise<{ affectedRows: number }> {
+    return this.#inWriteTransaction(options, (run) =>
+      applyRowWrites(
+        writes,
+        {
+          read: async (sql, params) => {
+            const { rows } = await run(sql, params);
+            return rows;
+          },
+          // Triggers report their own counts first; the statement's is last.
+          write: async (sql, params) => {
+            const { rowsAffected } = await run(sql, params);
+            return rowsAffected.at(-1) ?? 0;
+          },
+        },
+        options.signal
+      )
+    );
+  }
+
+  async #inWriteTransaction<T>(
+    { schema, signal }: RowWriteOptions,
+    work: (run: RunInTransaction) => Promise<T>
+  ): Promise<T> {
     if (signal.aborted) {
       throw signal.reason instanceof DbError
         ? signal.reason
@@ -260,34 +306,41 @@ export class MssqlPool implements Pool, GuardedWrite {
     }
     const transaction = this.#requirePool().transaction();
     await transaction.begin();
-    const request = transaction.request();
+    let running: MssqlRequest | null = null;
     const cancel = () => {
       try {
-        request.cancel();
+        running?.cancel();
       } catch {
         // best-effort
       }
+    };
+    const run: RunInTransaction = async (sql, params) => {
+      const request = transaction.request();
+      running = request;
+      bindParams(request, params);
+      request.arrayRowMode = true;
+      const result: unknown = await request.query(sql);
+      const { rowsAffected } = result as ArrayResult;
+      return {
+        rows: shapeExecuteResult(
+          result as ArrayResult,
+          Number.POSITIVE_INFINITY
+        ).rows,
+        rowsAffected: rowsAffected ?? [],
+      };
     };
     const timer = setTimeout(cancel, WRITE_STATEMENT_TIMEOUT_MS);
     signal.addEventListener("abort", cancel, { once: true });
     try {
       if (schema) {
-        await request.query(`USE ${quoteIdentifier(schema)}`);
+        await run(`USE ${quoteIdentifier(schema)}`, []);
       }
-      bindParams(request, params);
-      const result = await request.query(sql);
-      const affectedRows = result.rowsAffected.reduce(
-        (sum, count) => sum + count,
-        0
-      );
-      if (affectedRows > maxAffectedRows) {
-        throw tooManyRows(affectedRows, maxAffectedRows);
-      }
+      const result = await work(run);
       if (signal.aborted) {
         throw DbError.cancelled();
       }
       await transaction.commit();
-      return { affectedRows };
+      return result;
     } catch (error) {
       await transaction.rollback().catch(() => null);
       if (signal.aborted) {
@@ -344,7 +397,7 @@ function inRolledBackTransaction(sql: string): string {
 function shapeExecuteResult(
   result: ArrayResult,
   maxRows: number
-): ExecuteResult {
+): TabularResult {
   const { recordset } = result;
   if (!recordset) {
     const totalAffected = (result.rowsAffected ?? []).reduce(

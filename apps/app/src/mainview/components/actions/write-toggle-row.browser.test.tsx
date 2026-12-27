@@ -44,7 +44,7 @@ describe("writeToggleRow", () => {
     await expect
       .element(
         page.getByText(
-          "Saved actions can change data here. Every write asks you first."
+          "Row edits and saved actions can change data here. Every write asks you first."
         )
       )
       .toBeVisible();

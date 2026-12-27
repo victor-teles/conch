@@ -21,12 +21,14 @@ export type LauncherOnlyMethod =
   | "listActions"
   | "listWritePermissions"
   | "openLoginItemSettings"
+  | "openTable"
   | "openWelcome"
   | "pauseLauncherHotkey"
   | "pickCaCertificate"
   | "pickSshIdentityFile"
   | "prepareAction"
   | "prepareMiniAppAction"
+  | "prepareRowChanges"
   | "proposeAction"
   | "reviewAction"
   | "saveAction"
@@ -91,12 +93,14 @@ export const launcherOnlyRefusals = (): Pick<
   listActions: refuseOutsideLauncher,
   listWritePermissions: refuseOutsideLauncher,
   openLoginItemSettings: refuseOutsideLauncher,
+  openTable: refuseOutsideLauncher,
   openWelcome: refuseOutsideLauncher,
   pauseLauncherHotkey: refuseOutsideLauncher,
   pickCaCertificate: refuseOutsideLauncher,
   pickSshIdentityFile: refuseOutsideLauncher,
   prepareAction: refuseOutsideLauncher,
   prepareMiniAppAction: refuseOutsideLauncher,
+  prepareRowChanges: refuseOutsideLauncher,
   proposeAction: refuseOutsideLauncher,
   reviewAction: refuseOutsideLauncher,
   saveAction: refuseOutsideLauncher,

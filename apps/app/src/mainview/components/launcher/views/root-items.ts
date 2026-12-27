@@ -30,7 +30,13 @@ export type RootItem =
     }
   | { kind: "alert"; id: string; alert: RootAlert }
   | { kind: "sql"; id: string; sql: string; connection: DatabaseConnection }
-  | { kind: "table"; id: string; schema: string; table: TableItem }
+  | {
+      kind: "table";
+      id: string;
+      schema: string;
+      table: TableItem;
+      opens: boolean;
+    }
   | { kind: "draft"; id: string; draft: FormState }
   | {
       kind: "lookup";

@@ -11,13 +11,22 @@ import type {
   GuardedWriteOptions,
   IndexItem,
   Pool,
+  RowWrite,
+  RowWriteOptions,
   SchemaInfo,
   TableItem,
+  TabularResult,
   ViewItem,
 } from "@conch/core";
 import type { Database, Statement } from "bun:sqlite";
 
-import { DbError, tooManyRows, validateSchemaName } from "@conch/core";
+import {
+  assertOneRowWritten,
+  assertRowUnchanged,
+  DbError,
+  tooManyRows,
+  validateSchemaName,
+} from "@conch/core";
 
 const POOL_CLOSED = new DbError("POOL_CLOSED", "SQLite pool is closed");
 
@@ -194,13 +203,47 @@ export class SqlitePool implements Pool, GuardedWrite {
     }
   }
 
-  // bun:sqlite runs synchronously, so the statement can't be interrupted
-  // part-way; cancellation is honoured before it starts and before COMMIT.
   executeWrite(
     sql: string,
     params: BindValue[],
     { maxAffectedRows, signal }: GuardedWriteOptions
   ): Promise<{ affectedRows: number }> {
+    return this.#inWriteTransaction(signal, (db) => {
+      const affectedRows = writeRows(db, sql, params);
+      if (affectedRows > maxAffectedRows) {
+        throw tooManyRows(affectedRows, maxAffectedRows);
+      }
+      return { affectedRows };
+    });
+  }
+
+  executeRowWrites(
+    writes: readonly RowWrite[],
+    { signal }: RowWriteOptions
+  ): Promise<{ affectedRows: number }> {
+    return this.#inWriteTransaction(signal, (db) => {
+      for (const { check, params, sql } of writes) {
+        if (check) {
+          const { rows } = runStatement(
+            db,
+            check.sql,
+            check.params,
+            Number.POSITIVE_INFINITY
+          );
+          assertRowUnchanged(rows, check.expected);
+        }
+        assertOneRowWritten(writeRows(db, sql, params));
+      }
+      return { affectedRows: writes.length };
+    });
+  }
+
+  // bun:sqlite runs synchronously, so the statement can't be interrupted
+  // part-way; cancellation is honoured before it starts and before COMMIT.
+  #inWriteTransaction<T>(
+    signal: AbortSignal,
+    work: (db: Database) => T
+  ): Promise<T> {
     if (signal.aborted) {
       return Promise.reject(
         signal.reason instanceof DbError ? signal.reason : DbError.cancelled()
@@ -210,17 +253,12 @@ export class SqlitePool implements Pool, GuardedWrite {
       const db = this.#requireDb();
       db.run("BEGIN IMMEDIATE");
       try {
-        const affectedRows = db
-          .query<unknown, BindValue[]>(sql)
-          .run(...params).changes;
-        if (affectedRows > maxAffectedRows) {
-          throw tooManyRows(affectedRows, maxAffectedRows);
-        }
+        const result = work(db);
         if (signal.aborted) {
           throw DbError.cancelled();
         }
         db.run("COMMIT");
-        return Promise.resolve({ affectedRows });
+        return Promise.resolve(result);
       } catch (error) {
         db.run("ROLLBACK");
         throw error;
@@ -263,12 +301,15 @@ export class SqlitePool implements Pool, GuardedWrite {
   }
 }
 
+const writeRows = (db: Database, sql: string, params: BindValue[]): number =>
+  db.query<unknown, BindValue[]>(sql).run(...params).changes;
+
 function runStatement(
   db: Database,
   sql: string,
   params: BindValue[],
   maxRows: number
-): ExecuteResult {
+): TabularResult {
   const start = performance.now();
   const stmt = db.query<unknown, BindValue[]>(sql);
   const { columnNames } = stmt;

@@ -93,8 +93,14 @@ import type {
   RefineContext,
   RefreshInterval,
   RpcSchema,
+  OpenTableRequest,
+  RowChange,
   RunSqlParams,
   SchemaPeek,
+  TableColumn,
+  TableEditing,
+  TablePage,
+  TableTarget,
   SqlAssumption,
   SqlAssumptions,
   TileSize,
@@ -171,8 +177,14 @@ export type {
   LookupEvent,
   LookupHit,
   LookupValue,
+  OpenTableRequest,
+  RowChange,
   RunSqlParams,
   SchemaPeek,
+  TableColumn,
+  TableEditing,
+  TablePage,
+  TableTarget,
   ActiveConnection,
   AiSettingsInput,
   AiTestResult,
@@ -1017,6 +1029,15 @@ export const prepareAction = (
   context: ActionContext
 ): Promise<ActionPreview> =>
   callRpc(() => request.prepareAction({ actionId, context }));
+
+export const openTable = (params: OpenTableRequest): Promise<TablePage> =>
+  callRpc(() => request.openTable(params));
+
+export const prepareRowChanges = (
+  pageId: string,
+  changes: RowChange[]
+): Promise<ActionPreview> =>
+  callRpc(() => request.prepareRowChanges({ changes, pageId }));
 
 export const executeAction = (token: string): Promise<ActionOutcome> =>
   callRpc(() => request.executeAction({ token }));

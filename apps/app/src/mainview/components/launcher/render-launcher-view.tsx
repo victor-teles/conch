@@ -23,6 +23,7 @@ import { MiniAppActionView } from "@/components/mini-app/launcher/mini-app-actio
 import { SourceDraftView } from "@/components/sources/draft/source-draft-view";
 import { SourceEditView } from "@/components/sources/editor/source-edit-view";
 import { SourcePickerView } from "@/components/sources/source-picker-view";
+import { TableRowsView } from "@/components/table-rows/table-rows-view";
 import { ThemesView } from "@/components/themes/themes-view";
 import { WatchView } from "@/components/watches/watch-view";
 import { WatchesView } from "@/components/watches/watches-view";
@@ -379,6 +380,9 @@ export const renderView = (view: LauncherView, slots: ViewSlots) => {
           target={view.target}
         />
       );
+    }
+    case "table-rows": {
+      return <TableRowsView onBack={onBack} target={view.target} />;
     }
     case "import": {
       return <ImportView onBack={onBack} onDone={onImportDone} />;

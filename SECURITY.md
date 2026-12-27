@@ -13,7 +13,7 @@ Only the latest release gets security fixes while Conch is in beta.
 ## What Conch promises
 
 1. **Questions and widgets never change your data.** SQL written by the AI, by a local agent or by an imported file runs read-only.
-2. **A write only runs when you confirm it.** Write actions are off for every connection until you switch them on, and each run shows the exact call and waits for your confirmation.
+2. **A write only runs when you confirm it.** Row edits and write actions are off for every connection until you switch them on, and each run shows the exact call and waits for your confirmation.
 3. **Your credentials stay on your Mac.** They are encrypted on disk, and the AI and local agents never receive them.
 4. **Agents reach only what you expose.** The MCP server is off by default, exposes no connection until you choose one, and takes no SQL from an agent.
 
@@ -22,6 +22,7 @@ Only the latest release gets security fixes while Conch is in beta.
 - **Read-only, enforced twice.** A guard refuses anything but a single read statement before it runs (`packages/agent/src/read-only-guard.ts`). Then each driver runs the statement in the engine's own read-only mode: a read-only transaction on PostgreSQL, MySQL and DuckDB, `readonly=1` on ClickHouse, a read-only handle on SQLite and a rolled-back transaction on SQL Server. MongoDB and Redis run only allow-listed read operations.
 - **Values are never SQL.** Widget inputs travel as bind parameters.
 - **Writes go through one path.** A write is compiled in the bun process, tied to a single-use token that expires after two minutes, checked against a write guard, run in a transaction with a row limit, and recorded in a hash-chained log you can read in Activity.
+- **Row edits take the same path.** The window names a row by its place on a page the bun process holds and sends only the new values. The bun process writes the SQL, checks that each row still matches what you saw, and rolls the whole save back unless every statement changes exactly one row.
 - **Storage.** `~/.config/conch` holds connections, the AI key and saved work, encrypted with AES-GCM. The key file is readable by your user only.
 - **SSH tunnels.** Conch starts `/usr/bin/ssh` with an argument list, never a shell, and checks every value it passes (host, user, port, identity file) so none can be read as an option. It runs ssh with `BatchMode=yes` and `StrictHostKeyChecking=yes`, so it never accepts an unknown host key, never prompts, and never writes to `~/.ssh`. It does not read your private keys; ssh and your agent do. The tunnel listens on `127.0.0.1` only and stops when Conch disconnects or quits. Changing a connection's tunnel turns off its write permission, as changing its host does.
 - **Agents.** The MCP server listens on a Unix socket in a private directory, never on a network port. Each client presents a token, every call is checked against what you exposed, results are capped and can be redacted, and errors have host names, users and passwords removed.

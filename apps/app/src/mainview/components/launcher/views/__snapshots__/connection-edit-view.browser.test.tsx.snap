@@ -538,7 +538,7 @@ exports[`connectionEditView > edits an existing connection 1`] = `
                 aria-live="polite"
                 class=""
               >
-                Saved actions can change data here. Every write asks you first.
+                Row edits and saved actions can change data here. Every write asks you first.
               </span>
             </span>
           </div>

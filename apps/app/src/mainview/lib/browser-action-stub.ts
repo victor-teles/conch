@@ -396,6 +396,9 @@ export const createActionEmulator = (
     write(ACTIVITY_KEY, [entry, ...readList(ACTIVITY_KEY, asActivity)]);
   };
 
+  const isAllowed = (kind: WriteTargetKind, id: string): boolean =>
+    permissions().includes(`${kind}:${id}`);
+
   return {
     deleteAction: ({ actionId }: { actionId: string }) =>
       write(
@@ -422,7 +425,7 @@ export const createActionEmulator = (
       }
       if (pending.review.effect === "write") {
         const ref = writeTargetOf(pending.action.target);
-        if (!(ref && permissions().includes(`${ref.kind}:${ref.id}`))) {
+        if (!(ref && isAllowed(ref.kind, ref.id))) {
           throw failure(
             "WRITES_NOT_ALLOWED",
             `Write actions are off for ${pending.review.target.name}.`
@@ -436,6 +439,8 @@ export const createActionEmulator = (
       }
       return outcome;
     },
+
+    isAllowed,
 
     listActionActivity: (): ActionActivityPage => {
       const activity = readList(ACTIVITY_KEY, asActivity);
@@ -472,7 +477,7 @@ export const createActionEmulator = (
       const result = review(action, requireWidget(action.widgetId), context);
       if (result.effect === "write") {
         const ref = writeTargetOf(action.target);
-        if (!(ref && permissions().includes(`${ref.kind}:${ref.id}`))) {
+        if (!(ref && isAllowed(ref.kind, ref.id))) {
           throw failure(
             "WRITES_NOT_ALLOWED",
             `Write actions are off for ${result.target.name}. Turn on Allow write actions in its settings.`

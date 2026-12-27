@@ -46,6 +46,7 @@ export {
   qualifiedTable,
   quoteIdentifier,
 } from "./sql-identifiers.ts";
+export { supportsTableRows } from "./table-rows-sql.ts";
 export type {
   CompiledTemplate,
   DatePreset,

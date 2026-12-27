@@ -11,11 +11,18 @@ import type {
   GuardedWriteOptions,
   IndexItem,
   Pool,
+  RowWrite,
+  RowWriteOptions,
   SchemaInfo,
 } from "@conch/core";
-import type { DuckDBConnection, DuckDBInstance } from "@duckdb/node-api";
+import type {
+  DuckDBConnection,
+  DuckDBInstance,
+  DuckDBPreparedStatement,
+} from "@duckdb/node-api";
 
 import {
+  applyRowWrites,
   DbError,
   guardDestructive,
   parseDuckdb,
@@ -146,11 +153,44 @@ export class DuckdbPool implements Pool, GuardedWrite {
     }
   }
 
-  async executeWrite(
+  executeWrite(
     sql: string,
     params: BindValue[],
-    { schema, maxAffectedRows, signal }: GuardedWriteOptions
+    { maxAffectedRows, ...options }: GuardedWriteOptions
   ): Promise<{ affectedRows: number }> {
+    return this.#inWriteTransaction(options, async (conn) => {
+      const affectedRows = changedRows(await runStatement(conn, sql, params));
+      if (affectedRows > maxAffectedRows) {
+        throw tooManyRows(affectedRows, maxAffectedRows);
+      }
+      return { affectedRows };
+    });
+  }
+
+  executeRowWrites(
+    writes: readonly RowWrite[],
+    options: RowWriteOptions
+  ): Promise<{ affectedRows: number }> {
+    return this.#inWriteTransaction(options, (conn) =>
+      applyRowWrites(
+        writes,
+        {
+          read: async (sql, params) => {
+            const reader = await runStatement(conn, sql, params);
+            return reader.getRowsJson() as unknown[][];
+          },
+          write: async (sql, params) =>
+            changedRows(await runStatement(conn, sql, params)),
+        },
+        options.signal
+      )
+    );
+  }
+
+  async #inWriteTransaction<T>(
+    { schema, signal }: RowWriteOptions,
+    work: (conn: DuckDBConnection) => Promise<T>
+  ): Promise<T> {
     const conn = await this.#connect();
     const release = bindAbort(conn, signal);
     const timer = setTimeout(() => {
@@ -167,16 +207,12 @@ export class DuckdbPool implements Pool, GuardedWrite {
       }
       await conn.run("BEGIN TRANSACTION");
       try {
-        const reader = await runStatement(conn, sql, params);
-        const affectedRows = changedRows(reader);
-        if (affectedRows > maxAffectedRows) {
-          throw tooManyRows(affectedRows, maxAffectedRows);
-        }
+        const result = await work(conn);
         if (signal.aborted) {
           throw DbError.cancelled();
         }
         await conn.run("COMMIT");
-        return { affectedRows };
+        return result;
       } catch (error) {
         await conn.run("ROLLBACK").catch(() => null);
         throw error;
@@ -279,15 +315,43 @@ function tryDisconnect(conn: DuckDBConnection): void {
   }
 }
 
-function runStatement(
+const MAX_INT32 = 2_147_483_647;
+
+// The library picks a type from the value: it has none for NULL, and it
+// reads every whole number as 32-bit.
+const bindParam = (
+  statement: DuckDBPreparedStatement,
+  index: number,
+  value: BindValue
+): void => {
+  if (value === null) {
+    statement.bindNull(index);
+  } else if (typeof value === "string") {
+    statement.bindVarchar(index, value);
+  } else if (typeof value === "boolean") {
+    statement.bindBoolean(index, value);
+  } else if (!Number.isSafeInteger(value)) {
+    statement.bindDouble(index, value);
+  } else if (Math.abs(value) > MAX_INT32) {
+    statement.bindBigInt(index, BigInt(value));
+  } else {
+    statement.bindInteger(index, value);
+  }
+};
+
+async function runStatement(
   conn: DuckDBConnection,
   sql: string,
-  params?: BindValue[]
+  params: BindValue[] = []
 ): Promise<ReaderLike> {
-  if (!params || params.length === 0) {
+  if (params.length === 0) {
     return conn.runAndReadAll(sql);
   }
-  return conn.runAndReadAll(sql, params);
+  const statement = await conn.prepare(sql);
+  for (const [index, value] of params.entries()) {
+    bindParam(statement, index + 1, value);
+  }
+  return statement.runAndReadAll();
 }
 
 async function readOnly<T>(

@@ -13,8 +13,6 @@ import type {
   ActionTarget,
   ActionTargetSummary,
   AuditIntegrity,
-  BoundValue,
-  CompiledAction,
   HttpEndpointConfig,
   ListedAction,
   McpServerConfig,
@@ -32,7 +30,6 @@ import {
   canonicalActionJson,
   canonicalJson,
   deriveEffect,
-  isAudited,
   MAX_ACTIONS_PER_WIDGET,
   PrepareActionRequest,
   ProposeActionRequest,
@@ -47,6 +44,7 @@ import { z } from "zod";
 
 import type { ActionOwner } from "./action-compile.ts";
 import type { ActionExecutor, ResolvedCall } from "./action-executor.ts";
+import type { AuditedRun } from "./audited-run.ts";
 import type { McpToolInfo } from "./mcp-clients.ts";
 import type { ConfirmNative } from "./native-confirm.ts";
 import type { RunCache } from "./run-cache.ts";
@@ -55,12 +53,12 @@ import type { WritePermissions } from "./write-permissions.ts";
 import {
   compileCall,
   inputParam,
-  redactDeep,
   resolveBinds,
   valuesOf,
   widgetOwner,
 } from "./action-compile.ts";
 import { writesUnavailable } from "./action-executor.ts";
+import { createAuditedRunner, redactionFor } from "./audited-run.ts";
 
 const PROPOSE_TIMEOUT_MS = 30_000;
 const MAX_ACTIVITY = 500;
@@ -129,20 +127,12 @@ export interface PrepareSource {
   reload(): Promise<ReviewedAction | null>;
 }
 
-interface Pending {
-  actionId: string;
-  auditWidgetId: string | null;
+interface Pending extends AuditedRun {
   reload: PrepareSource["reload"];
-  label: string;
   reviewHash: string;
-  effect: ActionEffect;
-  summary: ActionTargetSummary;
-  bound: BoundValue[];
-  compiled: CompiledAction;
   call: ResolvedCall | null;
   callHash: string;
   expiresAt: number;
-  redact: { enabled: boolean; customPatterns?: string[] };
 }
 
 const failure = (code: string, message: string): DbError =>
@@ -224,21 +214,9 @@ const bindDetail = (bind: ActionDraftValue["bind"]): string => {
   return lines.length > 0 ? `\n\nValues:\n${lines.join("\n")}` : "";
 };
 
-const withoutResponse = (outcome: ActionOutcome): ActionOutcome => {
-  if (!outcome.ok) {
-    return outcome;
-  }
-  const { response: _response, ...rest } = outcome;
-  return rest;
-};
-
-const redactionFor = (ctx: TargetContext) => ({
-  customPatterns: ctx.connection?.customPiiPatterns,
-  enabled: ctx.connection?.piiRedaction === true,
-});
-
 export const createActionService = (deps: ActionServiceDeps) => {
   const tokens = new Map<string, Pending>();
+  const runAudited = createAuditedRunner(deps);
 
   const hashOf = (value: unknown): string => deps.sha256(canonicalJson(value));
   const reviewHashOf = (action: Parameters<typeof canonicalActionJson>[0]) =>
@@ -524,29 +502,6 @@ export const createActionService = (deps: ActionServiceDeps) => {
     return existing;
   };
 
-  const auditEntry = (
-    pending: Pending,
-    executionId: string,
-    phase: "started" | "finished",
-    outcome: ActionOutcome | null
-  ) => ({
-    actionId: pending.actionId,
-    actionLabel: pending.label,
-    at: deps.now().toISOString(),
-    bound: redactDeep(pending.bound, pending.redact),
-    compiled: redactDeep(pending.compiled, pending.redact),
-    durationMs: outcome?.durationMs ?? null,
-    effect: pending.effect,
-    environment: pending.summary.environment,
-    executionId,
-    id: deps.newId(),
-    outcome: outcome ? withoutResponse(outcome) : null,
-    phase,
-    targetKind: pending.summary.kind,
-    targetName: pending.summary.name,
-    widgetId: pending.auditWidgetId,
-  });
-
   const recheck = async (pending: Pending): Promise<ResolvedCall> => {
     const action = await pending.reload();
     if (!action || action.reviewHash !== pending.reviewHash) {
@@ -679,7 +634,7 @@ export const createActionService = (deps: ActionServiceDeps) => {
       effect,
       expiresAt,
       label: action.label,
-      redact: redactionFor(ctx),
+      redact: redactionFor(ctx.connection),
       reload: source.reload,
       reviewHash: action.reviewHash,
       summary: ctx.summary,
@@ -764,36 +719,7 @@ export const createActionService = (deps: ActionServiceDeps) => {
         throw failure("COPY_IN_LAUNCHER", "Copy actions run in the launcher.");
       }
       const call = await recheck(pending);
-      const executionId = deps.newId();
-      const audited = isAudited(pending.effect);
-      if (audited) {
-        try {
-          await deps.audit.append(
-            auditEntry(pending, executionId, "started", null)
-          );
-        } catch {
-          throw failure(
-            "AUDIT_FAILED",
-            "The activity log couldn't be written, so nothing ran."
-          );
-        }
-      }
-      const outcome = await deps.executor.run(
-        call,
-        new AbortController().signal
-      );
-      if (audited) {
-        try {
-          await deps.audit.append(
-            auditEntry(pending, executionId, "finished", outcome)
-          );
-        } catch (error) {
-          console.error(
-            `[actions] could not record the end of ${executionId}: ${DbError.fromUnknown(error).code}`
-          );
-        }
-      }
-      return outcome;
+      return runAudited(pending, call);
     },
 
     async listActions(widgetId: unknown): Promise<ListedAction[]> {

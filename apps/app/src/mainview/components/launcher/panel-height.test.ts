@@ -8,12 +8,16 @@ import {
 } from "./panel-height";
 
 describe("panelMaxHeightOf", () => {
-  it.each(["ask", "lookup", "widget-run", "watch", "import"] as const)(
-    "gives the %s view the full panel height",
-    (kind) => {
-      expect(panelMaxHeightOf(kind)).toBe(PANEL_MAX_HEIGHT);
-    }
-  );
+  it.each([
+    "ask",
+    "lookup",
+    "widget-run",
+    "watch",
+    "import",
+    "table-rows",
+  ] as const)("gives the %s view the full panel height", (kind) => {
+    expect(panelMaxHeightOf(kind)).toBe(PANEL_MAX_HEIGHT);
+  });
 
   it.each(["root", "history", "settings", "board-picker", "watches"] as const)(
     "caps the %s list so it scrolls instead of growing",

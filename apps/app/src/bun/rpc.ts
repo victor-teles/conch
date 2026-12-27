@@ -79,6 +79,7 @@ import {
 import { createAlertNotifier } from "./alert-notifier.ts";
 import { buildAskPorts } from "./ask-ports.ts";
 import { createAskService } from "./ask-service.ts";
+import { createAuditedRunner } from "./audited-run.ts";
 import { createBoardService } from "./board-service.ts";
 import { createBundleService, readTextUpTo } from "./bundle-service.ts";
 import { decodePng } from "./clipboard-image.ts";
@@ -132,6 +133,7 @@ import { createOnboarding } from "./onboarding.ts";
 import { WELCOME_PANEL, windowKey } from "./panel-ref.ts";
 import { createPasteboardTypes } from "./pasteboard-types-native.ts";
 import { createPowerProbe } from "./power-native.ts";
+import { createRowEditService } from "./row-edit-service.ts";
 import { createRunCache } from "./run-cache.ts";
 import { buildSampleData } from "./sample-data.ts";
 import { writeSampleDatabase } from "./sample-database.ts";
@@ -247,6 +249,9 @@ const STAGE_FOCUS_MS = 5000;
 
 const panelTitle = (panel: { name: string; emoji?: string }): string =>
   panel.emoji ? `${panel.emoji} ${panel.name}` : panel.name;
+
+const newActionToken = (): string =>
+  Buffer.from(crypto.getRandomValues(new Uint8Array(16))).toString("base64url");
 
 const defineAppRpc = (requests: RequestHandlers) =>
   defineElectrobunRPC<AppRpcSchema>("bun", {
@@ -372,38 +377,40 @@ export function createAppRpcs(host: AppHost) {
     sha256: (text) => createHash("sha256").update(text).digest("hex"),
     store: createPermissionStore(parseWith(WritePermission)),
   });
+  const actionExecutor = createActionExecutor({
+    callTool: mcpClients.callTool,
+    elapsedMs: () => performance.now(),
+    findConnection,
+    httpEndpoint: httpEndpoints.get,
+    openUrl: async (url) => {
+      await Utils.openExternal(url);
+    },
+    openWritablePool: async (connection, database) => {
+      const pool = await ensurePool(pools, connection);
+      if (!supportsGuardedWrites(pool)) {
+        throw writesUnavailable();
+      }
+      return {
+        pool,
+        schema: await resolveSchemaName(pool, database, connection),
+      };
+    },
+    requestJson: (endpoint, request, signal) =>
+      requestJson(endpoint, request, signal, {
+        maxBytes: ACTION_RESPONSE_BYTES,
+        requireJson: false,
+      }),
+  });
+  const actionAudit = {
+    append: appendAudit,
+    read: (limit: number) => readAudit({ limit }, (raw) => raw),
+    verify: verifyAudit,
+  };
   const actions = createActionService({
     actions: actionStore,
-    audit: {
-      append: appendAudit,
-      read: (limit) => readAudit({ limit }, (raw) => raw),
-      verify: verifyAudit,
-    },
+    audit: actionAudit,
     confirm: nativeConfirm,
-    executor: createActionExecutor({
-      callTool: mcpClients.callTool,
-      elapsedMs: () => performance.now(),
-      findConnection,
-      httpEndpoint: httpEndpoints.get,
-      openUrl: async (url) => {
-        await Utils.openExternal(url);
-      },
-      openWritablePool: async (connection, database) => {
-        const pool = await ensurePool(pools, connection);
-        if (!supportsGuardedWrites(pool)) {
-          throw writesUnavailable();
-        }
-        return {
-          pool,
-          schema: await resolveSchemaName(pool, database, connection),
-        };
-      },
-      requestJson: (endpoint, request, signal) =>
-        requestJson(endpoint, request, signal, {
-          maxBytes: ACTION_RESPONSE_BYTES,
-          requireJson: false,
-        }),
-    }),
+    executor: actionExecutor,
     findConnection,
     getWidget: widgetStore.getWidget,
     httpEndpoint: httpEndpoints.get,
@@ -420,14 +427,32 @@ export function createAppRpcs(host: AppHost) {
     loadSchema: (connectionId, schema) => schemas.get(connectionId, schema),
     mcpServer: mcpServers.get,
     newId: () => crypto.randomUUID(),
-    newToken: () =>
-      Buffer.from(crypto.getRandomValues(new Uint8Array(16))).toString(
-        "base64url"
-      ),
+    newToken: newActionToken,
     now: () => new Date(),
     permissions: writePermissions,
     runCache,
     sha256: (text) => createHash("sha256").update(text).digest("hex"),
+  });
+  const rowEdits = createRowEditService({
+    findConnection,
+    loadSchema: (connectionId, database) => schemas.get(connectionId, database),
+    newId: () => crypto.randomUUID(),
+    newToken: newActionToken,
+    now: () => new Date(),
+    openPool: async (connection) => {
+      const pool = await ensurePool(pools, connection);
+      return {
+        database: await resolveSchemaName(pool, null, connection),
+        pool,
+      };
+    },
+    permissions: writePermissions,
+    runAudited: createAuditedRunner({
+      audit: actionAudit,
+      executor: actionExecutor,
+      newId: () => crypto.randomUUID(),
+      now: () => new Date(),
+    }),
   });
   const miniAppStore = defaultMiniAppStore();
   const experimentalPriorUse = () =>
@@ -967,9 +992,15 @@ export function createAppRpcs(host: AppHost) {
       host.panelWindows()?.close({ id: appId, kind: "app" });
     },
     deleteTheme: ({ themeId }) => themes.deleteTheme(themeId),
-    discardActionToken: ({ token }) => actions.discardToken(token),
+    discardActionToken: ({ token }) => {
+      actions.discardToken(token);
+      rowEdits.discardToken(token);
+    },
     duplicateMiniApp: ({ appId }) => miniApps.duplicateMiniApp(appId),
     executeAction: async (request) => {
+      if (rowEdits.owns(request.token)) {
+        return rowEdits.execute(request.token);
+      }
       const outcome = await actions.executeAction(request);
       await miniApps.afterExecute(String(request.token), outcome);
       return outcome;
@@ -981,6 +1012,10 @@ export function createAppRpcs(host: AppHost) {
     listActions: ({ widgetId }) => actions.listActions(widgetId),
     listWritePermissions: () => writePermissions.list(),
     openLoginItemSettings: () => loginItem.openSettings(),
+    openTable: (request) => {
+      watches.connectionUsed(request.connectionId);
+      return rowEdits.openTable(request);
+    },
     openWelcome: () => onboarding.open(),
     pauseLauncherHotkey: ({ paused }) => hotkeySetting.pause(paused),
     pickCaCertificate: () => pickOneFile("pem,crt,cer", Utils.paths.home),
@@ -988,6 +1023,7 @@ export function createAppRpcs(host: AppHost) {
       pickOneFile("*", path.join(Utils.paths.home, ".ssh")),
     prepareAction: (request) => actions.prepareAction(request),
     prepareMiniAppAction: (request) => miniApps.prepareAction(request),
+    prepareRowChanges: (request) => rowEdits.prepare(request),
     proposeAction: (request) => actions.proposeAction(request),
     reviewAction: (request) => actions.reviewAction(request),
     saveAction: (request) => actions.saveAction(request),

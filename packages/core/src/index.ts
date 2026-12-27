@@ -29,6 +29,11 @@ export * from "./request-url.ts";
 export * from "./to-tabular.ts";
 export * from "./source-configs.ts";
 export {
+  applyRowWrites,
+  assertOneRowWritten,
+  assertRowUnchanged,
+} from "./row-writes.ts";
+export {
   createActionStore,
   createPermissionStore,
   permissionKey,
