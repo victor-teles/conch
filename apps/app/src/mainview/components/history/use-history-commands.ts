@@ -11,12 +11,13 @@ import { getErrorMessage } from "@/lib/error-message";
 import type { HistoryMatch } from "./history-search";
 import type { HistoryState } from "./use-history";
 
-import { historyTarget } from "./history-actions";
+import { historyTarget, isTypedSql } from "./history-actions";
 import { isSqlRecent, useHistorySave } from "./use-history-save";
 
 export interface HistoryAskActions {
   start: (prompt: string, target: AskTarget) => void;
-  startSql: (sql: string, target: AskTarget) => void;
+  startSql: (sql: string, target: AskTarget, title?: string) => void;
+  editSql: (sql: string, connectionId: string) => void;
 }
 
 interface UseHistoryCommandsOptions {
@@ -63,9 +64,23 @@ export const useHistoryCommands = ({
     historyTarget(chosen, connections.all, connections.active);
   const target = record ? targetOf(record) : null;
 
-  const askOne = (chosen: RecentAsk | null) => {
-    const resolved = chosen ? targetOf(chosen) : null;
-    if (chosen && resolved) {
+  const editOne = (chosen: RecentAsk | null) => {
+    if (chosen && isSqlRecent(chosen) && targetOf(chosen)?.fallback === null) {
+      ask.editSql(chosen.sql, chosen.connectionId);
+    }
+  };
+
+  // SQL someone typed was never a question, so it opens where it can be read.
+  const openOne = (chosen: RecentAsk | null) => {
+    if (!chosen) {
+      return;
+    }
+    if (isTypedSql(chosen)) {
+      editOne(chosen);
+      return;
+    }
+    const resolved = targetOf(chosen);
+    if (resolved) {
       ask.start(chosen.prompt, resolved.target);
     }
   };
@@ -101,18 +116,18 @@ export const useHistoryCommands = ({
   };
 
   return {
-    askAgain: () => askOne(record),
-    askById: (askId: string) =>
-      askOne(items.find((item) => item.id === askId)?.entry.ask ?? null),
     beginSave: () => record && save.begin(record),
     clear,
     copyPrompt: () => record && copy(record.prompt, "Copied prompt"),
     copySql: () => record && copy(record.sql, "Copied SQL"),
-    language: record?.dialect ?? null,
+    editSql: () => editOne(record),
+    openById: (askId: string) =>
+      openOne(items.find((item) => item.id === askId)?.entry.ask ?? null),
+    openSelected: () => openOne(record),
     remove,
     runSql: () => {
       if (record && isSqlRecent(record) && target?.fallback === null) {
-        ask.startSql(record.sql, target.target);
+        ask.startSql(record.sql, target.target, record.spec.title);
       }
     },
     save,

@@ -38,7 +38,7 @@ export const useHistoryKeyboard =
     }
     if (event.key === "Enter") {
       event.preventDefault();
-      commands.askAgain();
+      commands.openSelected();
       return;
     }
     if (event.metaKey && event.key === "k") {
@@ -49,6 +49,11 @@ export const useHistoryKeyboard =
     if (event.metaKey && event.key === "p") {
       event.preventDefault();
       onToggleScope();
+      return;
+    }
+    if (event.metaKey && event.key === "e") {
+      event.preventDefault();
+      commands.editSql();
       return;
     }
     if (event.metaKey && event.key === "s") {

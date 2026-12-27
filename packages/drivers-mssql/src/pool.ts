@@ -11,9 +11,15 @@ import type {
   GuardedWriteOptions,
   IndexItem,
   Pool,
+  RowWrite,
+  RowWriteOptions,
   SchemaInfo,
   SchemaItem,
+  SqlTransaction,
+  SqlTransactions,
   TableItem,
+  TabularResult,
+  TransactionPort,
   ViewItem,
 } from "@conch/core";
 import type {
@@ -21,10 +27,14 @@ import type {
   IColumnMetadata,
   ISqlType,
   Request as MssqlRequest,
+  Transaction,
 } from "mssql";
 
 import {
+  applyRowWrites,
+  changesRows,
   DbError,
+  OpenTransactions,
   tooManyRows,
   validateSchemaName,
   WRITE_STATEMENT_TIMEOUT_MS,
@@ -132,15 +142,38 @@ function quoteIdentifier(name: string): string {
   return `[${name.replaceAll("]", "]]")}]`;
 }
 
-export class MssqlPool implements Pool, GuardedWrite {
+type RunInTransaction = (
+  sql: string,
+  params: BindValue[]
+) => Promise<{ rows: unknown[][]; rowsAffected: number[] }>;
+
+// The batch or a procedure in it committed or rolled back on its own.
+const TRANSACTION_COUNT_MISMATCH = 266;
+
+// One transaction, opened by us, that can still commit.
+const STILL_OPEN =
+  "IF XACT_STATE() <> 1 OR @@TRANCOUNT <> 1 THROW 50000, 'The transaction is gone.', 1;";
+
+export class MssqlPool implements Pool, GuardedWrite, SqlTransactions {
   readonly dialect: DialectType = "tsql";
   readonly supportsExplain = false;
   #pool: ConnectionPool | null;
   readonly #defaultDatabase: string;
+  readonly #openSession: (() => Promise<ConnectionPool>) | null;
+  readonly #transactions = new OpenTransactions();
 
-  constructor(pool: ConnectionPool, defaultDatabase: string) {
+  constructor(
+    pool: ConnectionPool,
+    defaultDatabase: string,
+    openSession: (() => Promise<ConnectionPool>) | null = null
+  ) {
     this.#pool = pool;
     this.#defaultDatabase = defaultDatabase;
+    this.#openSession = openSession;
+  }
+
+  get transactional(): boolean {
+    return this.#openSession !== null;
   }
 
   get defaultDatabase(): string {
@@ -245,11 +278,74 @@ export class MssqlPool implements Pool, GuardedWrite {
     }
   }
 
-  async executeWrite(
+  executeWrite(
     sql: string,
     params: BindValue[],
-    { schema, maxAffectedRows, signal }: GuardedWriteOptions
+    { maxAffectedRows, ...options }: GuardedWriteOptions
   ): Promise<{ affectedRows: number }> {
+    return this.#inWriteTransaction(options, async (run) => {
+      const { rowsAffected } = await run(sql, params);
+      const affectedRows = rowsAffected.reduce((sum, count) => sum + count, 0);
+      if (affectedRows > maxAffectedRows) {
+        throw tooManyRows(affectedRows, maxAffectedRows);
+      }
+      return { affectedRows };
+    });
+  }
+
+  executeRowWrites(
+    writes: readonly RowWrite[],
+    options: RowWriteOptions
+  ): Promise<{ affectedRows: number }> {
+    return this.#inWriteTransaction(options, (run) =>
+      applyRowWrites(
+        writes,
+        {
+          read: async (sql, params) => {
+            const { rows } = await run(sql, params);
+            return rows;
+          },
+          // Triggers report their own counts first; the statement's is last.
+          write: async (sql, params) => {
+            const { rowsAffected } = await run(sql, params);
+            return rowsAffected.at(-1) ?? 0;
+          },
+        },
+        options.signal
+      )
+    );
+  }
+
+  // A session of its own, closed afterwards: whatever it sets stays out of
+  // the pool.
+  async beginTransaction(schema: string | null): Promise<SqlTransaction> {
+    if (schema) {
+      validateSchemaName(schema);
+    }
+    this.#requirePool();
+    const session = await this.#openSession?.();
+    if (!session) {
+      throw DbError.unsupported("This connection can't open a transaction.");
+    }
+    try {
+      if (schema) {
+        await session.query(`USE ${quoteIdentifier(schema)}`);
+      }
+      const transaction = session.transaction();
+      await transaction.begin();
+      return this.#transactions.start(
+        mssqlTransaction(transaction, () => closeQuietly(session))
+      );
+    } catch (error) {
+      await closeQuietly(session);
+      throw mapMssqlError(error);
+    }
+  }
+
+  async #inWriteTransaction<T>(
+    { schema, signal }: RowWriteOptions,
+    work: (run: RunInTransaction) => Promise<T>
+  ): Promise<T> {
     if (signal.aborted) {
       throw signal.reason instanceof DbError
         ? signal.reason
@@ -260,34 +356,41 @@ export class MssqlPool implements Pool, GuardedWrite {
     }
     const transaction = this.#requirePool().transaction();
     await transaction.begin();
-    const request = transaction.request();
+    let running: MssqlRequest | null = null;
     const cancel = () => {
       try {
-        request.cancel();
+        running?.cancel();
       } catch {
         // best-effort
       }
+    };
+    const run: RunInTransaction = async (sql, params) => {
+      const request = transaction.request();
+      running = request;
+      bindParams(request, params);
+      request.arrayRowMode = true;
+      const result: unknown = await request.query(sql);
+      const { rowsAffected } = result as ArrayResult;
+      return {
+        rows: shapeExecuteResult(
+          result as ArrayResult,
+          Number.POSITIVE_INFINITY
+        ).rows,
+        rowsAffected: rowsAffected ?? [],
+      };
     };
     const timer = setTimeout(cancel, WRITE_STATEMENT_TIMEOUT_MS);
     signal.addEventListener("abort", cancel, { once: true });
     try {
       if (schema) {
-        await request.query(`USE ${quoteIdentifier(schema)}`);
+        await run(`USE ${quoteIdentifier(schema)}`, []);
       }
-      bindParams(request, params);
-      const result = await request.query(sql);
-      const affectedRows = result.rowsAffected.reduce(
-        (sum, count) => sum + count,
-        0
-      );
-      if (affectedRows > maxAffectedRows) {
-        throw tooManyRows(affectedRows, maxAffectedRows);
-      }
+      const result = await work(run);
       if (signal.aborted) {
         throw DbError.cancelled();
       }
       await transaction.commit();
-      return { affectedRows };
+      return result;
     } catch (error) {
       await transaction.rollback().catch(() => null);
       if (signal.aborted) {
@@ -319,11 +422,8 @@ export class MssqlPool implements Pool, GuardedWrite {
       return;
     }
     this.#pool = null;
-    try {
-      await pool.close();
-    } catch {
-      // pool may already be closing
-    }
+    await this.#transactions.rollbackAll();
+    await closeQuietly(pool);
   }
 
   #requirePool(): ConnectionPool {
@@ -332,6 +432,52 @@ export class MssqlPool implements Pool, GuardedWrite {
     }
     return this.#pool;
   }
+}
+
+async function closeQuietly(pool: ConnectionPool): Promise<void> {
+  try {
+    await pool.close();
+  } catch {
+    // pool may already be closing
+  }
+}
+
+function mssqlTransaction(
+  transaction: Transaction,
+  release: () => void
+): TransactionPort {
+  const control = (sql: string) => transaction.request().query(sql);
+  let running: MssqlRequest | null = null;
+  return {
+    commit: () => transaction.commit(),
+    committedBy: (error) =>
+      (error as { number?: number }).number === TRANSACTION_COUNT_MISMATCH,
+    interrupt: async () => {
+      await Promise.resolve();
+      running?.cancel();
+    },
+    keep: () => control(STILL_OPEN),
+    mapError: mapMssqlError,
+    mark: () => control("SAVE TRANSACTION conch_statement"),
+    query: async (sql, maxRows) => {
+      const request = transaction.request();
+      running = request;
+      request.arrayRowMode = true;
+      const raw: unknown = await request.query(sql);
+      const answer = raw as ArrayResult;
+      const result = shapeExecuteResult(answer, maxRows);
+      return {
+        // Triggers report their own counts first; the statement's is last.
+        affectedRows: changesRows(sql, "tsql")
+          ? (answer.rowsAffected?.at(-1) ?? 0)
+          : null,
+        result: { ...result, rowCount: result.rows.length },
+      };
+    },
+    release,
+    rollback: () => transaction.rollback(),
+    undo: () => control(`${STILL_OPEN}\nROLLBACK TRANSACTION conch_statement;`),
+  };
 }
 
 // SQL Server has no read-only transactions; one batch keeps BEGIN and ROLLBACK
@@ -344,7 +490,7 @@ function inRolledBackTransaction(sql: string): string {
 function shapeExecuteResult(
   result: ArrayResult,
   maxRows: number
-): ExecuteResult {
+): TabularResult {
   const { recordset } = result;
   if (!recordset) {
     const totalAffected = (result.rowsAffected ?? []).reduce(

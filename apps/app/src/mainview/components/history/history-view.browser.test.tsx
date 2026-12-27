@@ -94,7 +94,7 @@ const setup = ({
     connections.length > 0
       ? { connectionId: "analytics", database: null }
       : null;
-  const ask = { start: vi.fn(), startSql: vi.fn() };
+  const ask = { editSql: vi.fn(), start: vi.fn(), startSql: vi.fn() };
   renderWithConnections(<Harness ask={ask} initialQuery={initialQuery} />);
   const screen = page.getByTestId("history-harness");
   return {
@@ -361,10 +361,37 @@ describe("historyView", () => {
     await ready(screen);
     await userEvent.keyboard("{Meta>}k{/Meta}");
     await page.getByRole("menuitem", { name: /Run SQL/ }).click();
-    expect(ask.startSql).toHaveBeenCalledWith(SIGNUPS.sql, {
+    expect(ask.startSql).toHaveBeenCalledWith(
+      SIGNUPS.sql,
+      { connectionId: "analytics", database: null },
+      SIGNUPS.spec.title
+    );
+  });
+
+  it("opens an ask's SQL in the editor on Command-E", async () => {
+    const { ask, screen } = setup();
+    await ready(screen);
+    await userEvent.keyboard("{Meta>}e{/Meta}");
+    expect(ask.editSql).toHaveBeenCalledWith(SIGNUPS.sql, "analytics");
+    expect(ask.start).not.toHaveBeenCalled();
+  });
+
+  it("opens typed SQL in the editor instead of asking it", async () => {
+    const typed = makeRecent({
       connectionId: "analytics",
-      database: null,
+      id: "typed",
+      origin: "sql",
+      prompt: "SELECT 1",
+      sql: "SELECT 1",
     });
+    const { ask, screen } = setup({ asks: [typed] });
+    await expect
+      .element(screen.getByRole("option", { name: /SELECT 1/ }))
+      .toBeVisible();
+    await expect.element(screen.getByText("Edit")).toBeVisible();
+    await userEvent.keyboard("{Enter}");
+    expect(ask.editSql).toHaveBeenCalledWith("SELECT 1", "analytics");
+    expect(ask.start).not.toHaveBeenCalled();
   });
 
   it("copies the prompt from the menu", async () => {

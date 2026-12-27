@@ -3,6 +3,7 @@ import type {
   DatabaseConnection,
   GuardedWrite,
   Pool,
+  RowWrite,
 } from "@conch/core";
 import type {
   ActionOutcome,
@@ -37,6 +38,15 @@ export type ResolvedCall =
       maxAffectedRows: number;
     }
   | {
+      kind: "rows";
+      connectionId: string;
+      database: string | null;
+      writes: RowWrite[];
+    }
+  // Work the SQL editor holds itself, such as the commit of an open
+  // transaction. It brings its own time limit.
+  | { kind: "task"; run(): Promise<ActionSuccess> }
+  | {
       kind: "mcp";
       serverId: string;
       tool: string;
@@ -49,6 +59,13 @@ export type ResolvedCall =
       url: string;
       body: unknown;
     };
+
+export type ActionSuccess = Omit<
+  Extract<ActionOutcome, { ok: true }>,
+  "durationMs"
+>;
+
+type SqlWriteCall = Extract<ResolvedCall, { kind: "rows" | "sql" }>;
 
 export interface WritablePool {
   pool: Pool & GuardedWrite;
@@ -131,33 +148,35 @@ const toolError = (raw: unknown): string | null => {
   return clip(text?.trim() || "The tool reported an error.", MAX_ERROR_CHARS);
 };
 
-type Success = Omit<Extract<ActionOutcome, { ok: true }>, "durationMs">;
-
 export const createActionExecutor = (deps: ActionExecutorDeps) => {
-  const runSql = async (
-    call: Extract<ResolvedCall, { kind: "sql" }>,
-    signal: AbortSignal
-  ): Promise<Success> => {
+  const openWritable = async (call: SqlWriteCall): Promise<WritablePool> => {
     const connection = await deps.findConnection(call.connectionId);
     if (!connection) {
       throw missing("This action's connection");
     }
-    const { pool, schema } = await deps.openWritablePool(
-      connection,
-      call.database
-    );
-    if (!supportsGuardedWrites(pool)) {
+    const target = await deps.openWritablePool(connection, call.database);
+    if (!supportsGuardedWrites(target.pool)) {
       throw writesUnavailable();
     }
-    const { affectedRows } = await pool.executeWrite(
-      call.statement,
-      call.params,
-      {
-        maxAffectedRows: call.maxAffectedRows,
-        schema,
-        signal: AbortSignal.any([signal, AbortSignal.timeout(SQL_TIMEOUT_MS)]),
-      }
-    );
+    return target;
+  };
+
+  const runWrite = async (
+    call: SqlWriteCall,
+    signal: AbortSignal
+  ): Promise<ActionSuccess> => {
+    const { pool, schema } = await openWritable(call);
+    const options = {
+      schema,
+      signal: AbortSignal.any([signal, AbortSignal.timeout(SQL_TIMEOUT_MS)]),
+    };
+    const { affectedRows } =
+      call.kind === "rows"
+        ? await pool.executeRowWrites(call.writes, options)
+        : await pool.executeWrite(call.statement, call.params, {
+            ...options,
+            maxAffectedRows: call.maxAffectedRows,
+          });
     return {
       affectedRows,
       ok: true,
@@ -168,7 +187,7 @@ export const createActionExecutor = (deps: ActionExecutorDeps) => {
   const runMcp = async (
     call: Extract<ResolvedCall, { kind: "mcp" }>,
     signal: AbortSignal
-  ): Promise<Success> => {
+  ): Promise<ActionSuccess> => {
     const raw = await deps.callTool(
       call.serverId,
       call.tool,
@@ -189,7 +208,7 @@ export const createActionExecutor = (deps: ActionExecutorDeps) => {
   const runHttp = async (
     call: Extract<ResolvedCall, { kind: "http" }>,
     signal: AbortSignal
-  ): Promise<Success> => {
+  ): Promise<ActionSuccess> => {
     const endpoint = await deps.httpEndpoint(call.endpointId);
     if (!endpoint) {
       throw missing("This action's endpoint");
@@ -210,14 +229,18 @@ export const createActionExecutor = (deps: ActionExecutorDeps) => {
   const dispatch = async (
     call: ResolvedCall,
     signal: AbortSignal
-  ): Promise<Success> => {
+  ): Promise<ActionSuccess> => {
     switch (call.kind) {
       case "open-url": {
         await deps.openUrl(call.url);
         return { ok: true, summary: "Opened in browser" };
       }
+      case "rows":
       case "sql": {
-        return await runSql(call, signal);
+        return await runWrite(call, signal);
+      }
+      case "task": {
+        return await call.run();
       }
       case "mcp": {
         return await runMcp(call, signal);

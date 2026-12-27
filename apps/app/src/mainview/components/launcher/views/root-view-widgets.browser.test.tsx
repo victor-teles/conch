@@ -43,7 +43,12 @@ function Harness({ runWidget, startAsk, fresh }: HarnessProps) {
     <div style={{ width: 760 }}>
       {fresh ? <MarkFresh widgetId={fresh} /> : null}
       <RootView
-        ask={{ reopen: null, start: startAsk, startSql: vi.fn() }}
+        ask={{
+          editSql: vi.fn(),
+          reopen: null,
+          start: startAsk,
+          startSql: vi.fn(),
+        }}
         inputRef={inputRef}
         lookup={{ offer: null, start: vi.fn() }}
         navigate={{
@@ -57,9 +62,11 @@ function Harness({ runWidget, startAsk, fresh }: HarnessProps) {
           openActivity: vi.fn(),
           openApp: vi.fn(),
           openBoard: vi.fn(),
+          openEditor: vi.fn(),
           openHistory: vi.fn(),
           openImport: vi.fn(),
           openSettings: vi.fn(),
+          openTable: vi.fn(),
           openThemes: vi.fn(),
           renameApp: vi.fn(),
           renameBoard: vi.fn(),

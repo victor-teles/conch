@@ -1,3 +1,4 @@
+import { supportsTableRows } from "@conch/core/client";
 import {
   SAMPLE_CONNECTION_ID,
   SAMPLE_QUESTIONS,
@@ -45,6 +46,7 @@ type CommandNavigation = Pick<
   | "buildApp"
   | "newSourceWidget"
   | "openActivity"
+  | "openEditor"
   | "openImport"
   | "openThemes"
 > & {
@@ -122,6 +124,7 @@ export const useRootSections = ({
     buildApp,
     newSourceWidget,
     openActivity,
+    openEditor,
     openImport,
     openThemes,
     addSample,
@@ -134,6 +137,16 @@ export const useRootSections = ({
   const activeId = activeConnection?.id ?? null;
   const { alerts } = useAlerts();
 
+  const sqlConnection =
+    activeConnection && isSqlDatabase(activeConnection.type)
+      ? activeConnection
+      : null;
+  const sqlConnectionId = sqlConnection?.id ?? null;
+  const editActive = useMemo(
+    () => (sqlConnectionId ? () => openEditor(sqlConnectionId) : null),
+    [openEditor, sqlConnectionId]
+  );
+
   const commands = useMemo(
     () =>
       rootCommands({
@@ -145,6 +158,7 @@ export const useRootSections = ({
         newBoard,
         newSourceWidget: experimental.enabled ? newSourceWidget : null,
         openActivity: showActivity ? openActivity : null,
+        openEditor: editActive,
         openHistory,
         openImport,
         openSettings,
@@ -159,6 +173,7 @@ export const useRootSections = ({
       addSample,
       buildApp,
       dismiss,
+      editActive,
       editConnection,
       experimental.enabled,
       exportAll,
@@ -178,10 +193,6 @@ export const useRootSections = ({
   );
 
   const input = useMemo(() => parseLauncherInput(query), [query]);
-  const sqlConnection =
-    activeConnection && isSqlDatabase(activeConnection.type)
-      ? activeConnection
-      : null;
   const tableConnection = input.mode === "table" ? sqlConnection : null;
   const canFindTable = sqlConnection !== null;
   const fallbacks = useMemo(
@@ -241,6 +252,7 @@ export const useRootSections = ({
           connections: state.connections,
           input,
           tables,
+          tablesOpen: supportsTableRows(peek?.dialect ?? null),
         });
 
   const preview: PreviewTarget | null =
@@ -252,6 +264,7 @@ export const useRootSections = ({
     ...view,
     input,
     items: flattenSections(view.sections),
+    openEditor: editActive,
     query,
     tables: tableConnection ? { catalog, preview, retry } : null,
   };

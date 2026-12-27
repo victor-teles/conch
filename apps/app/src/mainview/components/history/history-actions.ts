@@ -1,5 +1,3 @@
-import type { QueryLanguage } from "@conch/core/client";
-
 import { isSqlDialect } from "@conch/core/client";
 import {
   BookmarkPlusIcon,
@@ -7,6 +5,7 @@ import {
   CornerDownLeftIcon,
   MessageSquareTextIcon,
   PlayIcon,
+  SquarePenIcon,
   Trash2Icon,
   XIcon,
 } from "lucide-react";
@@ -18,6 +17,7 @@ import type { RecentAsk } from "@/lib/ipc";
 
 export type HistoryActionId =
   | "ask-again"
+  | "edit-sql"
   | "run-sql"
   | "copy-sql"
   | "copy-prompt"
@@ -50,22 +50,40 @@ export const historyTarget = (
     : null;
 };
 
+export const isTypedSql = (ask: RecentAsk): boolean => ask.origin === "sql";
+
+const editSqlAction = (target: HistoryTarget | null, keys: string[]) =>
+  ({
+    disabled: target?.fallback !== null,
+    icon: SquarePenIcon,
+    id: "edit-sql",
+    keys,
+    label: "Open in SQL Editor",
+    tone: "default",
+  }) satisfies HistoryAction;
+
 // Stored SQL only runs where it was written; asking again rewrites it.
 // Pipelines and Redis plans can be asked again but never run raw or saved.
 export const historyActions = (
   target: HistoryTarget | null,
-  language: QueryLanguage | null = null
+  ask: Pick<RecentAsk, "dialect" | "origin"> | null = null
 ): HistoryAction[] => {
-  const isSql = language === null || isSqlDialect(language);
+  const isSql = ask === null || isSqlDialect(ask.dialect);
+  const typed = ask?.origin === "sql";
+  const editSql = editSqlAction(target, typed ? ["↩"] : ["⌘", "E"]);
   return [
-    {
-      disabled: target === null,
-      icon: CornerDownLeftIcon,
-      id: "ask-again",
-      keys: ["↩"],
-      label: "Ask Again",
-      tone: "default",
-    },
+    ...(typed
+      ? [editSql]
+      : [
+          {
+            disabled: target === null,
+            icon: CornerDownLeftIcon,
+            id: "ask-again",
+            keys: ["↩"],
+            label: "Ask Again",
+            tone: "default",
+          } satisfies HistoryAction,
+        ]),
     {
       disabled: target?.fallback !== null || !isSql,
       icon: PlayIcon,
@@ -73,6 +91,7 @@ export const historyActions = (
       label: "Run SQL (no AI)",
       tone: "default",
     },
+    ...(typed ? [] : [{ ...editSql, disabled: editSql.disabled || !isSql }]),
     {
       icon: ClipboardCopyIcon,
       id: "copy-sql",
@@ -80,12 +99,16 @@ export const historyActions = (
       label: "Copy SQL",
       tone: "default",
     },
-    {
-      icon: MessageSquareTextIcon,
-      id: "copy-prompt",
-      label: "Copy Prompt",
-      tone: "default",
-    },
+    ...(typed
+      ? []
+      : [
+          {
+            icon: MessageSquareTextIcon,
+            id: "copy-prompt",
+            label: "Copy Prompt",
+            tone: "default",
+          } satisfies HistoryAction,
+        ]),
     {
       disabled: !isSql,
       icon: BookmarkPlusIcon,

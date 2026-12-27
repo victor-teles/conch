@@ -93,12 +93,19 @@ const buildFkMap = (foreignKeys: ForeignKeyItem[]): Map<string, string> => {
   return map;
 };
 
-const qualified = (schemaName: string, name: string): string =>
-  DEFAULT_SCHEMAS.has(schemaName) ? name : `${schemaName}.${name}`;
+// Queries run with the first schema as the current one, so only its tables can
+// go without a prefix.
+const prefixOf = (schemaName: string, index: number): string =>
+  index === 0 && DEFAULT_SCHEMAS.has(schemaName) ? "" : `${schemaName}.`;
+
+interface Owner {
+  prefix: string;
+  schemaName: string;
+}
 
 const renderTable = (
   lines: string[],
-  schemaName: string,
+  { prefix, schemaName }: Owner,
   table: TableItem,
   annotations: Annotations
 ): void => {
@@ -108,7 +115,7 @@ const renderTable = (
   const fkMap = buildFkMap(foreignKeys);
 
   lines.push(
-    `Table: ${qualified(schemaName, table.name)}${commentSuffix(table.comment, annotations)}`
+    `Table: ${prefix}${table.name}${commentSuffix(table.comment, annotations)}`
   );
   for (const column of columns) {
     const values = annotations.valueHints?.get(
@@ -177,14 +184,15 @@ export const formatSchemaForPrompt = (
   const annotations = annotationsOf(options);
   const lines: string[] = [];
 
-  for (const item of schema.schemas) {
+  for (const [index, item] of schema.schemas.entries()) {
+    const prefix = prefixOf(item.name, index);
     for (const table of item.tables) {
-      renderTable(lines, item.name, table, annotations);
+      renderTable(lines, { prefix, schemaName: item.name }, table, annotations);
     }
     for (const view of item.views) {
       const columns = view.columns.map((column) => column.name).join(", ");
       lines.push(
-        `View: ${qualified(item.name, view.name)} (${columns})${commentSuffix(view.comment, annotations)}`
+        `View: ${prefix}${view.name} (${columns})${commentSuffix(view.comment, annotations)}`
       );
     }
     if (item.views.length > 0) {

@@ -19,9 +19,24 @@ const fakeInstance = (rowsChanged: number) => {
     returnType: 1,
     rowsChanged,
   };
+  const bound: unknown[] = [];
+  const bind = (_index: number, value?: unknown) => {
+    bound.push(value ?? null);
+  };
   const conn = {
     disconnect: vi.fn(),
     interrupt: vi.fn(),
+    prepare: vi.fn((sql: string) =>
+      resolved({
+        bindInteger: bind,
+        bindNull: bind,
+        bindVarchar: bind,
+        runAndReadAll: () => {
+          log.push(sql);
+          return resolved(reader);
+        },
+      })
+    ),
     run: vi.fn((sql: string) => {
       log.push(sql);
       return resolved({});
@@ -35,6 +50,7 @@ const fakeInstance = (rowsChanged: number) => {
     connect: () => resolved(conn as unknown as DuckDBConnection),
   };
   return {
+    bound,
     conn,
     log,
     pool: new DuckdbPool(instance as unknown as DuckDBInstance),
@@ -49,7 +65,7 @@ const options = (signal = new AbortController().signal) => ({
 
 describe("duckdbPool.executeWrite", () => {
   it("binds values in a transaction and commits", async () => {
-    const { conn, log, pool } = fakeInstance(1);
+    const { bound, log, pool } = fakeInstance(1);
     await expect(
       pool.executeWrite(UPDATE, ["shipped", 7], options())
     ).resolves.toStrictEqual({ affectedRows: 1 });
@@ -59,7 +75,7 @@ describe("duckdbPool.executeWrite", () => {
       UPDATE,
       "COMMIT",
     ]);
-    expect(conn.runAndReadAll).toHaveBeenCalledWith(UPDATE, ["shipped", 7]);
+    expect(bound).toStrictEqual(["shipped", 7]);
   });
 
   it("rolls back when more rows change than allowed", async () => {

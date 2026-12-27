@@ -232,7 +232,11 @@ export const createWidgetEmulator = (
       return proposalFor(sql);
     },
 
-    rememberAsk: (params: AskParams, recorded: RecordedAsk) => {
+    rememberAsk: (
+      params: AskParams,
+      recorded: RecordedAsk,
+      origin?: RecentAskRecord["origin"]
+    ) => {
       const id = params.refine?.chainId ?? params.askId;
       const prompt = chainPrompt(params.refine?.turns ?? [], params.prompt);
       const recents = readList(RECENTS_KEY, parseRecent).filter(
@@ -249,6 +253,7 @@ export const createWidgetEmulator = (
         database: params.database,
         dialect: recorded.language ?? "postgresql",
         id,
+        ...(origin && { origin }),
         prompt,
         spec: recorded.spec,
         sql: recorded.sql,

@@ -39,9 +39,11 @@ const navigate = {
   openActivity: vi.fn(),
   openApp: vi.fn(),
   openBoard: vi.fn(),
+  openEditor: vi.fn(),
   openHistory: vi.fn(),
   openImport: vi.fn(),
   openSettings: vi.fn(),
+  openTable: vi.fn(),
   openThemes: vi.fn(),
   renameApp: vi.fn(),
   renameBoard: vi.fn(),
@@ -55,7 +57,12 @@ function Harness() {
   return (
     <div style={{ width: 760 }}>
       <RootView
-        ask={{ reopen: null, start: vi.fn(), startSql: vi.fn() }}
+        ask={{
+          editSql: vi.fn(),
+          reopen: null,
+          start: vi.fn(),
+          startSql: vi.fn(),
+        }}
         inputRef={inputRef}
         lookup={{ offer: null, start: vi.fn() }}
         navigate={navigate}

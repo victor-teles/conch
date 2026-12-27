@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 
-import type { SchemaPeek } from "@/lib/ipc";
+import type { SchemaPeek, TableTarget } from "@/lib/ipc";
 
 import { optionId } from "@/components/launcher/launcher-row";
 import { tableItemId } from "@/components/launcher/schema/table-search";
@@ -31,16 +31,25 @@ const cache = makeConnection({ id: "cache", name: "cache", type: "redis" });
 
 interface HarnessProps {
   initialQuery: string;
+  editSql: (sql: string, connectionId: string) => void;
+  openEditor: (connectionId: string) => void;
   startSql: (sql: string, target: unknown, title?: string) => void;
+  openTable: (target: TableTarget) => void;
 }
 
-function Harness({ initialQuery, startSql }: HarnessProps) {
+function Harness({
+  editSql,
+  initialQuery,
+  openEditor,
+  openTable,
+  startSql,
+}: HarnessProps) {
   const [query, setQuery] = useState(initialQuery);
   const inputRef = useRef<HTMLInputElement>(null);
   return (
     <div data-testid="root-harness" style={{ width: 760 }}>
       <RootView
-        ask={{ reopen: null, start: vi.fn(), startSql }}
+        ask={{ editSql, reopen: null, start: vi.fn(), startSql }}
         inputRef={inputRef}
         lookup={{ offer: null, start: vi.fn() }}
         navigate={{
@@ -54,9 +63,11 @@ function Harness({ initialQuery, startSql }: HarnessProps) {
           openActivity: vi.fn(),
           openApp: vi.fn(),
           openBoard: vi.fn(),
+          openEditor,
           openHistory: vi.fn(),
           openImport: vi.fn(),
           openSettings: vi.fn(),
+          openTable,
           openThemes: vi.fn(),
           renameApp: vi.fn(),
           renameBoard: vi.fn(),
@@ -90,13 +101,31 @@ const setup = async ({
   });
   store.active = active ? { connectionId: active, database: null } : null;
   const startSql = vi.fn();
+  const editSql = vi.fn();
+  const openEditor = vi.fn();
+  const openTable = vi.fn();
   const screen = renderWithConnections(
-    <Harness initialQuery={query} startSql={startSql} />
+    <Harness
+      editSql={editSql}
+      initialQuery={query}
+      openEditor={openEditor}
+      openTable={openTable}
+      startSql={startSql}
+    />
   );
   const input = screen.getByRole("combobox", { name: "Search commands" });
   await expect.element(input).toBeVisible();
   await input.click();
-  return { input, peek, screen, startSql, store };
+  return {
+    editSql,
+    input,
+    openEditor,
+    openTable,
+    peek,
+    screen,
+    startSql,
+    store,
+  };
 };
 
 const chip = (screen: Awaited<ReturnType<typeof setup>>["screen"]) =>
@@ -134,6 +163,36 @@ describe("sQL mode", () => {
     );
     await expect.element(note).toBeVisible();
     expect(note.element()).toMatchSnapshot();
+  });
+
+  it("takes typed SQL to the editor with ⌘E", async () => {
+    const { editSql, openEditor } = await setup({ query: "> select 1" });
+    await userEvent.keyboard("{Meta>}e{/Meta}");
+    expect(editSql).toHaveBeenCalledWith("select 1", "analytics");
+    expect(openEditor).not.toHaveBeenCalled();
+  });
+
+  it("opens the editor with ⌘E from anywhere else", async () => {
+    const { openEditor } = await setup({ query: "" });
+    await vi.waitFor(async () => {
+      await userEvent.keyboard("{Meta>}e{/Meta}");
+      expect(openEditor).toHaveBeenCalledWith("analytics");
+    });
+  });
+
+  it("has no editor for an engine without SQL", async () => {
+    const { openEditor, screen } = await setup({
+      active: "cache",
+      query: "sql",
+    });
+    await expect
+      .element(screen.getByRole("option", { name: /Run SQL/ }))
+      .toBeVisible();
+    await userEvent.keyboard("{Meta>}e{/Meta}");
+    expect(openEditor).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole("option", { name: /SQL Editor/ }).query()
+    ).toBeNull();
   });
 
   it("asks for a connection when none is active", async () => {
@@ -174,9 +233,56 @@ describe("table mode", () => {
     ).toMatchSnapshot();
   });
 
-  it("previews the selected table's rows through raw SQL", async () => {
-    const { startSql } = await setup({ query: "#ord" });
+  it("opens the selected table", async () => {
+    const { openTable, startSql } = await setup({ query: "#ord" });
     await userEvent.keyboard("{Enter}");
+    expect(openTable).toHaveBeenCalledWith({
+      connectionId: "analytics",
+      schema: "public",
+      table: "orders",
+    });
+    expect(startSql).not.toHaveBeenCalled();
+  });
+
+  it("finds a view and opens it like a table", async () => {
+    const { openTable, screen } = await setup({ query: "#active_sub" });
+    await expect
+      .element(screen.getByRole("option", { name: /active_subscriptions/ }))
+      .toHaveTextContent("public · view");
+    await userEvent.keyboard("{Enter}");
+    expect(openTable).toHaveBeenCalledWith({
+      connectionId: "analytics",
+      schema: "public",
+      table: "active_subscriptions",
+    });
+  });
+
+  it("finds a table in another schema", async () => {
+    const { openTable, screen } = await setup({ query: "#billing.inv" });
+    await expect
+      .element(screen.getByRole("option", { name: /invoices/ }))
+      .toHaveTextContent(/billing/);
+    await userEvent.keyboard("{Enter}");
+    expect(openTable).toHaveBeenCalledWith(
+      expect.objectContaining({ schema: "billing", table: "invoices" })
+    );
+  });
+
+  it("previews rows as SQL where tables cannot open", async () => {
+    const { openTable, screen, startSql } = await setup({
+      peekSchema: () => ({ ...demoSchemaPeek(), dialect: "clickhouse" }),
+      query: "#ord",
+    });
+    await expect.element(screen.getByText("Preview Rows")).toBeVisible();
+    await userEvent.keyboard("{Enter}");
+    expect(openTable).not.toHaveBeenCalled();
+    expect(startSql).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the SQL preview in the actions menu", async () => {
+    const { screen, startSql } = await setup({ query: "#ord" });
+    await userEvent.keyboard("{Meta>}k{/Meta}");
+    await screen.getByText("Preview as SQL").click();
     expect(startSql).toHaveBeenCalledWith(
       'SELECT * FROM "public"."orders" LIMIT 50',
       { connectionId: "analytics", database: null },

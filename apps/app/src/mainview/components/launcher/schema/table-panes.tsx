@@ -61,13 +61,11 @@ export function TablePanes({ list, detail }: TablePanesProps) {
           {list.items.map((item) => (
             <TableRow
               describedBy={item.id === list.selectedId ? SUMMARY_ID : undefined}
-              id={item.id}
+              entry={item}
               key={item.id}
               onHover={handleHover}
               onRun={handleRun}
-              schema={item.schema}
               selected={item.id === list.selectedId}
-              table={item.table}
             />
           ))}
         </LauncherListbox>
@@ -93,14 +91,14 @@ export function TablePanes({ list, detail }: TablePanesProps) {
                 key={selected.id}
                 transition={fadeIn}
               >
-                <TableDetail schema={selected.schema} table={selected.table} />
+                <TableDetail entry={selected} />
               </motion.div>
             ) : null}
           </AnimatePresence>
         </div>
       </Reveal>
       <span className="sr-only" id={SUMMARY_ID}>
-        {selected ? tableSummary(selected.table) : ""}
+        {selected ? tableSummary(selected) : ""}
       </span>
     </div>
   );

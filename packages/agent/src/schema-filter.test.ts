@@ -3,7 +3,7 @@ import type { SchemaInfo, TableItem } from "@conch/core";
 import { describe, expect, it } from "vitest";
 
 import { selectRelevantSchema } from "./schema-filter.ts";
-import { column, largeSchema, table } from "./test-fixtures.ts";
+import { column, foreignKey, largeSchema, table } from "./test-fixtures.ts";
 
 const names = (schema: SchemaInfo): string[] =>
   schema.schemas.flatMap((item) => item.tables.map((t: TableItem) => t.name));
@@ -29,6 +29,46 @@ describe("selectRelevantSchema", () => {
     expect(kept.length).toBeLessThanOrEqual(80);
     expect(kept.length).toBeGreaterThanOrEqual(40);
     expect(result.omittedTables).toBe(303 - kept.length);
+  });
+
+  it("follows a foreign key into another schema", () => {
+    const { schemas } = largeSchema(300);
+    const invoices = table("invoices", [
+      foreignKey("entry_id", "books.zz_ledger"),
+    ]);
+    const { schema } = selectRelevantSchema(
+      {
+        schemas: [
+          ...schemas,
+          { name: "books", tables: [table("zz_ledger")], views: [] },
+          { name: "billing", tables: [invoices], views: [] },
+        ],
+      },
+      "invoices"
+    );
+    expect(names(schema)).toStrictEqual(
+      expect.arrayContaining(["invoices", "zz_ledger"])
+    );
+  });
+
+  it("prefers the current schema among equal matches", () => {
+    const tenant = (name: string, rows: number) => ({
+      name,
+      tables: [table("orders", [], rows)],
+      views: [],
+    });
+    const { schema } = selectRelevantSchema(
+      {
+        schemas: [
+          tenant("public", 1),
+          ...Array.from({ length: 200 }, (_, index) =>
+            tenant(`t${index}`, 1000)
+          ),
+        ],
+      },
+      "orders"
+    );
+    expect(schema.schemas[0]?.tables).toHaveLength(1);
   });
 
   it("fills the remaining slots with the largest tables when nothing matches", () => {

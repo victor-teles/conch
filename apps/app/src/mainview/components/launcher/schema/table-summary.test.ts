@@ -2,10 +2,13 @@ import type { TableItem } from "@conch/core/client";
 
 import { describe, expect, it } from "vitest";
 
+import type { CatalogTable } from "./table-search";
+
 import {
   columnCountLabel,
   foreignTargets,
   rowEstimateLabel,
+  sizeLabel,
   tableSummary,
 } from "./table-summary";
 
@@ -46,6 +49,16 @@ const orders: TableItem = {
   rowEstimate: 1_200_000,
 };
 
+const entryOf = (
+  table: TableItem,
+  type: CatalogTable["type"] = "table"
+): CatalogTable => ({
+  id: "table-public.orders",
+  schema: "public",
+  table,
+  type,
+});
+
 describe("table summary", () => {
   it.each([
     [1_200_000, "~1.2M rows"],
@@ -70,11 +83,18 @@ describe("table summary", () => {
   });
 
   it("summarises a table for screen readers", () => {
-    expect(tableSummary(orders)).toBe(
+    expect(tableSummary(entryOf(orders))).toBe(
       "orders, 3 columns, about 1.2 million rows, primary key id"
     );
-    expect(tableSummary({ ...orders, columns: [], rowEstimate: null })).toBe(
-      "orders, 0 columns, row count unknown"
-    );
+    expect(
+      tableSummary(entryOf({ ...orders, columns: [], rowEstimate: null }))
+    ).toBe("orders, 0 columns, row count unknown");
+  });
+
+  it("says view where a table shows its size", () => {
+    const view = entryOf({ ...orders, rowEstimate: null }, "view");
+    expect(sizeLabel(view)).toBe("view");
+    expect(sizeLabel(entryOf(orders))).toBe("~1.2M rows");
+    expect(tableSummary(view)).toBe("orders, 3 columns, view, primary key id");
   });
 });

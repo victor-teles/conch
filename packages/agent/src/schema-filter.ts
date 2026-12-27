@@ -1,4 +1,9 @@
-import type { ColumnDetail, SchemaInfo, TableItem } from "@conch/core";
+import type {
+  ColumnDetail,
+  ForeignKeyItem,
+  SchemaInfo,
+  TableItem,
+} from "@conch/core";
 
 export const PREFILTER_THRESHOLD = 150;
 export const RELEVANT_TABLES = 40;
@@ -53,6 +58,7 @@ interface Relation extends RelationLike {
   schemaName: string;
   table: TableItem | null;
   index: number;
+  isCurrent: boolean;
 }
 
 const stem = (word: string): string => {
@@ -153,10 +159,11 @@ export const createRelevance = (
 
 const relationsOf = (schema: SchemaInfo): Relation[] =>
   schema.schemas
-    .flatMap((item) => [
+    .flatMap((item, position) => [
       ...item.tables.map((table) => ({
         columns: table.columns,
         comment: table.comment,
+        isCurrent: position === 0,
         name: table.name,
         schemaName: item.name,
         table,
@@ -164,6 +171,7 @@ const relationsOf = (schema: SchemaInfo): Relation[] =>
       ...item.views.map((view) => ({
         columns: view.columns,
         comment: view.comment,
+        isCurrent: position === 0,
         name: view.name,
         schemaName: item.name,
         table: null,
@@ -187,22 +195,25 @@ const byRelevance = (relevance: Relevance) => {
   };
   return (a: Relation, b: Relation): number =>
     scoreOf(b) - scoreOf(a) ||
+    Number(b.isCurrent) - Number(a.isCurrent) ||
     (b.table?.rowEstimate ?? 0) - (a.table?.rowEstimate ?? 0) ||
     a.index - b.index;
 };
 
+// Drivers name the schema of a referenced table only when it is another one.
+const pointsAt = (from: Relation, fk: ForeignKeyItem, to: Relation): boolean =>
+  fk.referencedTable === to.key ||
+  (from.schemaName === to.schemaName && fk.referencedTable === to.name);
+
+const referencesAny = (from: Relation, to: Relation): boolean =>
+  (from.table?.foreignKeys ?? []).some((fk) => pointsAt(from, fk, to));
+
 const neighborKeys = (relation: Relation, all: Relation[]): string[] => {
-  const outbound = (relation.table?.foreignKeys ?? []).map(
-    (fk) => `${relation.schemaName}.${fk.referencedTable}`
-  );
+  const outbound = all
+    .filter((other) => referencesAny(relation, other))
+    .map((other) => other.key);
   const inbound = all
-    .filter((other) =>
-      other.table?.foreignKeys.some(
-        (fk) =>
-          other.schemaName === relation.schemaName &&
-          fk.referencedTable === relation.name
-      )
-    )
+    .filter((other) => referencesAny(other, relation))
     .map((other) => other.key);
   return [...outbound, ...inbound];
 };

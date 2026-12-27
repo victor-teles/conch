@@ -364,6 +364,8 @@ export const RecentAsk = z.object({
   database: z.string().nullable(),
   dialect: QueryLanguageSchema,
   id: z.string(),
+  // Set for SQL the user wrote; its prompt is the SQL on one line.
+  origin: z.literal("sql").optional(),
   prompt: z.string(),
   spec: CardSpec,
   sql: z.string(),

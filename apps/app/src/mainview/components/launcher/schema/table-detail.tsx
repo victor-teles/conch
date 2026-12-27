@@ -1,21 +1,17 @@
-import type { TableItem } from "@conch/core/client";
-
 import { KeyRoundIcon } from "lucide-react";
 
 import { SwapText } from "@/components/motion/swap-text";
 
-import {
-  columnCountLabel,
-  foreignTargets,
-  rowEstimateLabel,
-} from "./table-summary";
+import type { CatalogTable } from "./table-search";
+
+import { columnCountLabel, foreignTargets, sizeLabel } from "./table-summary";
 
 interface TableDetailProps {
-  schema: string;
-  table: TableItem;
+  entry: CatalogTable;
 }
 
-export function TableDetail({ schema, table }: TableDetailProps) {
+export function TableDetail({ entry }: TableDetailProps) {
+  const { schema, table } = entry;
   const targets = foreignTargets(table);
   return (
     <div className="flex flex-col gap-3 px-3 pt-2 pb-3">
@@ -26,7 +22,7 @@ export function TableDetail({ schema, table }: TableDetailProps) {
         <p className="flex gap-1.5 type-meta text-panel-muted tabular-nums">
           <span>{schema}</span>
           <span aria-hidden>·</span>
-          <SwapText value={rowEstimateLabel(table.rowEstimate)} />
+          <SwapText value={sizeLabel(entry)} />
           <span aria-hidden>·</span>
           <span>{columnCountLabel(table)}</span>
         </p>

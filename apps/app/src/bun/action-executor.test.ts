@@ -27,6 +27,7 @@ const setup = () => {
   const pool = {
     dialect: "postgresql" as const,
     execute: vi.fn(),
+    executeRowWrites: vi.fn(() => resolved({ affectedRows: 2 })),
     executeWrite: vi.fn(() => resolved({ affectedRows: 1 })),
   };
   const opened: string[] = [];
@@ -80,6 +81,25 @@ describe("action executor", () => {
       { maxAffectedRows: 1, schema: "public", signal: expect.any(AbortSignal) }
     );
     expect(pool.execute).not.toHaveBeenCalled();
+  });
+
+  it("runs row changes together", async () => {
+    const { executor, pool } = setup();
+    const writes = [
+      { check: null, params: ["a"], sql: "INSERT INTO t VALUES ($1)" },
+      { check: null, params: ["b"], sql: "INSERT INTO t VALUES ($1)" },
+    ];
+    await expect(
+      executor.run(
+        { connectionId: "pg", database: null, kind: "rows", writes },
+        signal()
+      )
+    ).resolves.toMatchObject({ ok: true, summary: "2 rows changed" });
+    expect(pool.executeRowWrites).toHaveBeenCalledWith(writes, {
+      schema: "public",
+      signal: expect.any(AbortSignal),
+    });
+    expect(pool.executeWrite).not.toHaveBeenCalled();
   });
 
   it("reports a rolled-back write as a failed outcome", async () => {

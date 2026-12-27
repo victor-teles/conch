@@ -1,6 +1,6 @@
 import type { CardResult } from "@conch/rpc";
 
-import { formatCell, formatContextFor } from "@conch/rpc";
+import { formatCell, formatContextFor, rowsPhrase } from "@conch/rpc";
 
 import type { CardSpec } from "@/lib/ipc";
 
@@ -19,6 +19,8 @@ interface CardTableProps {
   result: CardResult;
   formats: CardSpec["formats"];
   columns?: readonly string[];
+  // A card keeps its own height; "fill" takes the room its parent has.
+  layout?: "card" | "fill";
 }
 
 const countFormat = new Intl.NumberFormat("en-US");
@@ -31,7 +33,17 @@ const summaryOf = (result: CardResult, shown: number): string | null => {
   return `Showing ${countFormat.format(shown)} of ${total}`;
 };
 
-export function CardTable({ result, formats, columns }: CardTableProps) {
+export const shownRowsLabel = (result: CardResult): string => {
+  const shown = Math.min(result.rows.length, TABLE_ROW_LIMIT);
+  return summaryOf(result, shown) ?? rowsPhrase(shown);
+};
+
+export function CardTable({
+  result,
+  formats,
+  columns,
+  layout = "card",
+}: CardTableProps) {
   const shapes = result.columns
     .map((column, index) => {
       const values = result.rows.map((row) => row[index]);
@@ -47,14 +59,17 @@ export function CardTable({ result, formats, columns }: CardTableProps) {
   const rows = result.rows.slice(0, TABLE_ROW_LIMIT);
   const drill = useRowDrill((index) => segmentOfRow(result, index, columns));
   const selectable = useSelectableRows(rows.length);
-  const summary = summaryOf(result, rows.length);
+  const fills = layout === "fill";
+  const summary = fills ? null : summaryOf(result, rows.length);
 
   return (
-    <div className="px-2 pb-2">
+    <div className={fills ? "flex min-h-0 flex-1 flex-col" : "px-2 pb-2"}>
       <div
         className={cn(
           selectable && "relative",
-          "max-h-[248px] overflow-auto rounded-[8px]"
+          fills
+            ? "min-h-0 flex-1 launcher-body overflow-auto px-2"
+            : "max-h-[248px] overflow-auto rounded-[8px]"
         )}
         ref={selectable?.containerRef}
       >

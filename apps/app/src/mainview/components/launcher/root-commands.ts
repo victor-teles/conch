@@ -17,6 +17,7 @@ import {
   PlusIcon,
   ScrollTextIcon,
   SlidersHorizontalIcon,
+  SquarePenIcon,
   SquareTerminalIcon,
   TableIcon,
   UploadIcon,
@@ -47,6 +48,7 @@ interface RootCommandHandlers {
   newApp: (() => void) | null;
   newSourceWidget: (() => void) | null;
   openActivity: (() => void) | null;
+  openEditor: (() => void) | null;
   openHistory: () => void;
   openSettings: () => void;
   openThemes: () => void;
@@ -89,6 +91,26 @@ const sourceWidgetCommand = (run: () => void): LauncherCommand => ({
   title: "New Widget from a Source…",
 });
 
+const editorCommand = (run: () => void): LauncherCommand => ({
+  actionLabel: "Open",
+  icon: SquarePenIcon,
+  id: "sql-editor",
+  keywords: [
+    "sql",
+    "query",
+    "write",
+    "script",
+    "transaction",
+    "insert",
+    "update",
+    "delete",
+  ],
+  run,
+  shortcut: ["⌘", "E"],
+  subtitle: "Several statements, completion and transactions",
+  title: "SQL Editor",
+});
+
 const activityCommand = (run: () => void): LauncherCommand => ({
   actionLabel: "Open",
   icon: ActivityIcon,
@@ -111,6 +133,7 @@ export const rootCommands = ({
   newApp,
   newSourceWidget,
   openActivity,
+  openEditor,
   openHistory,
   openSettings,
   openThemes,
@@ -153,6 +176,7 @@ export const rootCommands = ({
     subtitle: "Read-only, without the AI",
     title: "Run SQL",
   },
+  ...offered(openEditor, editorCommand),
   {
     actionLabel: "Start",
     icon: TableIcon,

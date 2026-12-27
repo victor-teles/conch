@@ -26,6 +26,7 @@ import {
   RefineContext,
   RunSqlParams,
   sampleQuestionOf,
+  sqlPrompt,
 } from "@conch/rpc";
 import { z } from "zod";
 
@@ -260,8 +261,23 @@ export const createAskService = (deps: AskServiceDeps) => {
       forwardSetupError(params.askId, error, "run", signal, started);
       return;
     }
+    // A titled run repeats something History already has.
+    const isTyped = params.source.kind === "sql" && !params.source.title;
     for await (const event of runSql(input, target.ports, signal)) {
       forward(params.askId, event, started);
+      if (event.type === "card" && isTyped) {
+        await remember({
+          askedAt: new Date().toISOString(),
+          connectionId: params.connectionId,
+          database: params.database,
+          dialect: target.dialect,
+          id: params.askId,
+          origin: "sql",
+          prompt: sqlPrompt(input.sql),
+          spec: event.spec,
+          sql: input.sql,
+        });
+      }
     }
   };
 

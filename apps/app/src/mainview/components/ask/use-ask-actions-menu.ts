@@ -24,6 +24,7 @@ interface UseAskActionsMenuOptions {
   saving: AskSave;
   canSave: boolean;
   copySql: () => void;
+  editSql: (() => void) | null;
   focusInput: () => void;
   onAddToBoard: (widgetId: string) => void;
 }
@@ -33,6 +34,7 @@ export const useAskActionsMenu = ({
   saving,
   canSave,
   copySql,
+  editSql,
   focusInput,
   onAddToBoard,
 }: UseAskActionsMenuOptions) => {
@@ -44,6 +46,7 @@ export const useAskActionsMenu = ({
   const available = !isWorking(state.status) && state.sql !== "";
 
   const actions = askResultActions({
+    canEditSql: editSql !== null,
     canSave,
     hasRows: (source?.result.rows.length ?? 0) > 0,
     hasSql: state.sql !== "",
@@ -72,6 +75,10 @@ export const useAskActionsMenu = ({
       setOpen(false);
       focusInput();
       switch (action.id) {
+        case "edit-sql": {
+          editSql?.();
+          return;
+        }
         case "save-widget": {
           beginNaming("save");
           return;
@@ -89,7 +96,7 @@ export const useAskActionsMenu = ({
         }
       }
     },
-    [beginNaming, copySql, exporter, focusInput, onAddToBoard, phase]
+    [beginNaming, copySql, editSql, exporter, focusInput, onAddToBoard, phase]
   );
 
   return {

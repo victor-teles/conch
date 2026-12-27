@@ -93,8 +93,18 @@ import type {
   RefineContext,
   RefreshInterval,
   RpcSchema,
+  EditorOutcome,
+  EditorTransaction,
+  EditorTransactionMessage,
+  OpenTableRequest,
+  RowChange,
+  RunEditorStatementRequest,
   RunSqlParams,
   SchemaPeek,
+  TableColumn,
+  TableEditing,
+  TablePage,
+  TableTarget,
   SqlAssumption,
   SqlAssumptions,
   TileSize,
@@ -167,12 +177,20 @@ import { Electroview } from "electrobun/view";
 import { createBrowserIpcStub } from "@/lib/browser-ipc-stub";
 
 export type {
+  EditorOutcome,
+  EditorTransaction,
   LookupErrorCode,
   LookupEvent,
   LookupHit,
   LookupValue,
+  OpenTableRequest,
+  RowChange,
   RunSqlParams,
   SchemaPeek,
+  TableColumn,
+  TableEditing,
+  TablePage,
+  TableTarget,
   ActiveConnection,
   AiSettingsInput,
   AiTestResult,
@@ -351,6 +369,7 @@ const messageHandlers: {
 } = {
   askEvent: new Set(),
   boardChanged: new Set(),
+  editorTransactionChanged: new Set(),
   launcherDataChanged: new Set(),
   launcherDismiss: new Set(),
   launcherHotkeyChanged: new Set(),
@@ -395,6 +414,8 @@ const unheardNavigation: { view: LauncherNavigateView | null } = { view: null };
 const messageReceivers: { [M in MessageName]: MessageHandler<M> } = {
   askEvent: (payload) => dispatchMessage("askEvent", payload),
   boardChanged: (payload) => dispatchMessage("boardChanged", payload),
+  editorTransactionChanged: (payload) =>
+    dispatchMessage("editorTransactionChanged", payload),
   launcherDataChanged: (payload) =>
     dispatchMessage("launcherDataChanged", payload),
   launcherDismiss: (payload) => dispatchMessage("launcherDismiss", payload),
@@ -538,6 +559,16 @@ export const onAskEvent = (
   subscribe("askEvent", (payload) => {
     if (payload.askId === askId) {
       handler(payload.event);
+    }
+  });
+
+export const onEditorTransactionChanged = (
+  connectionId: string,
+  handler: (message: EditorTransactionMessage) => void
+): (() => void) =>
+  subscribe("editorTransactionChanged", (payload) => {
+    if (payload.connectionId === connectionId) {
+      handler(payload);
     }
   });
 
@@ -1017,6 +1048,38 @@ export const prepareAction = (
   context: ActionContext
 ): Promise<ActionPreview> =>
   callRpc(() => request.prepareAction({ actionId, context }));
+
+export const openTable = (params: OpenTableRequest): Promise<TablePage> =>
+  callRpc(() => request.openTable(params));
+
+export const prepareRowChanges = (
+  pageId: string,
+  changes: RowChange[]
+): Promise<ActionPreview> =>
+  callRpc(() => request.prepareRowChanges({ changes, pageId }));
+
+export const runEditorStatement = (
+  params: RunEditorStatementRequest
+): Promise<EditorOutcome> => callRpc(() => request.runEditorStatement(params));
+
+export const cancelEditorRun = (runId: string): Promise<void> =>
+  callRpc(() => request.cancelEditorRun({ runId }));
+
+export const getEditorTransaction = (
+  connectionId: string
+): Promise<EditorTransaction | null> =>
+  callRpc(() => request.getEditorTransaction({ connectionId }));
+
+export const prepareEditorCommit = (
+  connectionId: string
+): Promise<ActionPreview> =>
+  callRpc(() => request.prepareEditorCommit({ connectionId }));
+
+export const prepareEditorStatement = (
+  connectionId: string,
+  sql: string
+): Promise<ActionPreview> =>
+  callRpc(() => request.prepareEditorStatement({ connectionId, sql }));
 
 export const executeAction = (token: string): Promise<ActionOutcome> =>
   callRpc(() => request.executeAction({ token }));

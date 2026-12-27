@@ -11,13 +11,28 @@ import type {
   GuardedWriteOptions,
   IndexItem,
   Pool,
+  RowWrite,
+  RowWriteOptions,
   SchemaInfo,
+  SqlTransaction,
+  SqlTransactions,
+  StatementOutcome,
   TableItem,
+  TabularResult,
+  TransactionPort,
   ViewItem,
 } from "@conch/core";
 import type { Database, Statement } from "bun:sqlite";
 
-import { DbError, tooManyRows, validateSchemaName } from "@conch/core";
+import {
+  assertOneRowWritten,
+  assertRowUnchanged,
+  changesRows,
+  DbError,
+  OpenTransactions,
+  tooManyRows,
+  validateSchemaName,
+} from "@conch/core";
 
 const POOL_CLOSED = new DbError("POOL_CLOSED", "SQLite pool is closed");
 
@@ -95,15 +110,30 @@ function rowsToColumns(
   }));
 }
 
-export class SqlitePool implements Pool, GuardedWrite {
+const LOCK_WAIT_MS = 2000;
+
+export class SqlitePool implements Pool, GuardedWrite, SqlTransactions {
   readonly dialect: DialectType = "sqlite";
   readonly supportsExplain = false;
   #db: Database | null;
   readonly #engine: string;
+  readonly #openAnother: (() => Database) | null;
+  readonly #transactions = new OpenTransactions();
 
-  constructor(db: Database, engine: string) {
+  // A database in memory belongs to its one connection, so it can't open
+  // another.
+  constructor(
+    db: Database,
+    engine: string,
+    openAnother: (() => Database) | null = null
+  ) {
     this.#db = db;
     this.#engine = engine;
+    this.#openAnother = openAnother;
+  }
+
+  get transactional(): boolean {
+    return this.#openAnother !== null;
   }
 
   get engine(): string {
@@ -194,13 +224,64 @@ export class SqlitePool implements Pool, GuardedWrite {
     }
   }
 
-  // bun:sqlite runs synchronously, so the statement can't be interrupted
-  // part-way; cancellation is honoured before it starts and before COMMIT.
   executeWrite(
     sql: string,
     params: BindValue[],
     { maxAffectedRows, signal }: GuardedWriteOptions
   ): Promise<{ affectedRows: number }> {
+    return this.#inWriteTransaction(signal, (db) => {
+      const affectedRows = writeRows(db, sql, params);
+      if (affectedRows > maxAffectedRows) {
+        throw tooManyRows(affectedRows, maxAffectedRows);
+      }
+      return { affectedRows };
+    });
+  }
+
+  executeRowWrites(
+    writes: readonly RowWrite[],
+    { signal }: RowWriteOptions
+  ): Promise<{ affectedRows: number }> {
+    return this.#inWriteTransaction(signal, (db) => {
+      for (const { check, params, sql } of writes) {
+        if (check) {
+          const { rows } = runStatement(
+            db,
+            check.sql,
+            check.params,
+            Number.POSITIVE_INFINITY
+          );
+          assertRowUnchanged(rows, check.expected);
+        }
+        assertOneRowWritten(writeRows(db, sql, params));
+      }
+      return { affectedRows: writes.length };
+    });
+  }
+
+  // The transaction has its own connection, so tables, boards and questions
+  // keep reading what is saved.
+  beginTransaction(_schema: string | null): Promise<SqlTransaction> {
+    try {
+      this.#requireDb();
+      const db = this.#openAnother?.();
+      if (!db) {
+        throw DbError.unsupported(
+          "Transactions need a database that is stored in a file."
+        );
+      }
+      return Promise.resolve(this.#transactions.start(sqliteTransaction(db)));
+    } catch (error) {
+      return Promise.reject(mapSqliteError(error));
+    }
+  }
+
+  // bun:sqlite runs synchronously, so the statement can't be interrupted
+  // part-way; cancellation is honoured before it starts and before COMMIT.
+  #inWriteTransaction<T>(
+    signal: AbortSignal,
+    work: (db: Database) => T
+  ): Promise<T> {
     if (signal.aborted) {
       return Promise.reject(
         signal.reason instanceof DbError ? signal.reason : DbError.cancelled()
@@ -210,17 +291,12 @@ export class SqlitePool implements Pool, GuardedWrite {
       const db = this.#requireDb();
       db.run("BEGIN IMMEDIATE");
       try {
-        const affectedRows = db
-          .query<unknown, BindValue[]>(sql)
-          .run(...params).changes;
-        if (affectedRows > maxAffectedRows) {
-          throw tooManyRows(affectedRows, maxAffectedRows);
-        }
+        const result = work(db);
         if (signal.aborted) {
           throw DbError.cancelled();
         }
         db.run("COMMIT");
-        return Promise.resolve({ affectedRows });
+        return Promise.resolve(result);
       } catch (error) {
         db.run("ROLLBACK");
         throw error;
@@ -241,18 +317,18 @@ export class SqlitePool implements Pool, GuardedWrite {
     );
   }
 
-  close(): Promise<void> {
+  async close(): Promise<void> {
     const db = this.#db;
     if (!db) {
-      return Promise.resolve();
+      return;
     }
     this.#db = null;
+    await this.#transactions.rollbackAll();
     try {
       db.close();
     } catch {
       // already closed
     }
-    return Promise.resolve();
   }
 
   #requireDb(): Database {
@@ -263,12 +339,61 @@ export class SqlitePool implements Pool, GuardedWrite {
   }
 }
 
+const queryStatement = (
+  db: Database,
+  sql: string,
+  maxRows: number
+): StatementOutcome => {
+  const result = runStatement(db, sql, [], maxRows);
+  return {
+    affectedRows: changesRows(sql, "sqlite") ? result.rowCount : null,
+    result: { ...result, rowCount: result.rows.length },
+  };
+};
+
+const sqliteTransaction = (db: Database): TransactionPort => {
+  const run = async (sql: string) => {
+    await Promise.resolve();
+    db.run(sql);
+  };
+  try {
+    db.run(`PRAGMA busy_timeout = ${LOCK_WAIT_MS}`);
+    db.run("BEGIN IMMEDIATE");
+  } catch (error) {
+    db.close();
+    throw error;
+  }
+  return {
+    commit: () => run("COMMIT"),
+    // bun:sqlite runs synchronously: nothing can reach a running statement.
+    interrupt: async () => {
+      await Promise.resolve();
+    },
+    keep: () => run("RELEASE conch_statement"),
+    mapError: mapSqliteError,
+    mark: () => run("SAVEPOINT conch_statement"),
+    query: async (sql, maxRows) => {
+      await Promise.resolve();
+      return queryStatement(db, sql, maxRows);
+    },
+    release: () => db.close(),
+    rollback: () => run("ROLLBACK"),
+    undo: async () => {
+      await run("ROLLBACK TO conch_statement");
+      await run("RELEASE conch_statement");
+    },
+  };
+};
+
+const writeRows = (db: Database, sql: string, params: BindValue[]): number =>
+  db.query<unknown, BindValue[]>(sql).run(...params).changes;
+
 function runStatement(
   db: Database,
   sql: string,
   params: BindValue[],
   maxRows: number
-): ExecuteResult {
+): TabularResult {
   const start = performance.now();
   const stmt = db.query<unknown, BindValue[]>(sql);
   const { columnNames } = stmt;

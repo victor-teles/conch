@@ -24,7 +24,11 @@ const schema: SchemaInfo = {
       tables: ["orders", "order_items", "customers", "store_orders"].map(table),
       views: [],
     },
-    { name: "billing", tables: [table("orders")], views: [] },
+    {
+      name: "billing",
+      tables: [table("orders")],
+      views: [{ columns: [], name: "unpaid" }],
+    },
   ],
 };
 
@@ -34,10 +38,15 @@ const names = (needle: string) =>
   );
 
 describe("catalogTables", () => {
-  it("flattens every schema's tables with stable ids", () => {
+  it("flattens the tables and views of every schema with stable ids", () => {
     const tables = catalogTables(schema);
-    expect(tables).toHaveLength(5);
+    expect(tables).toHaveLength(6);
     expect(tables[0]?.id).toBe(tableItemId("public", "orders"));
+    expect(tables.at(-1)).toMatchObject({
+      schema: "billing",
+      table: { name: "unpaid", rowEstimate: null },
+      type: "view",
+    });
   });
 });
 
@@ -73,7 +82,9 @@ describe("searchTables", () => {
       schemas: [
         {
           name: "public",
-          tables: Array.from({ length: 80 }, (_, i) => table(`t${i}`)),
+          tables: Array.from({ length: MAX_TABLES_SHOWN + 1 }, (_, i) =>
+            table(`t${i}`)
+          ),
           views: [],
         },
       ],

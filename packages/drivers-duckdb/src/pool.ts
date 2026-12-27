@@ -11,14 +11,28 @@ import type {
   GuardedWriteOptions,
   IndexItem,
   Pool,
+  RowWrite,
+  RowWriteOptions,
   SchemaInfo,
+  SqlTransaction,
+  SqlTransactions,
+  StatementOutcome,
 } from "@conch/core";
-import type { DuckDBConnection, DuckDBInstance } from "@duckdb/node-api";
+import type {
+  DuckDBConnection,
+  DuckDBInstance,
+  DuckDBPreparedStatement,
+} from "@duckdb/node-api";
 
 import {
+  applyRowWrites,
+  changesRows,
   DbError,
   guardDestructive,
+  OpenTransactions,
   parseDuckdb,
+  rowsBySchema,
+  schemaNames,
   tooManyRows,
   validateSchemaName,
   WRITE_STATEMENT_TIMEOUT_MS,
@@ -33,7 +47,9 @@ import { assertReadsOwnTables } from "./read-only-sources.ts";
 
 type ReaderLike = Awaited<ReturnType<DuckDBConnection["runAndReadAll"]>>;
 
-export class DuckdbPool implements Pool, GuardedWrite {
+export class DuckdbPool implements Pool, GuardedWrite, SqlTransactions {
+  readonly transactional = true;
+  readonly #transactions = new OpenTransactions();
   readonly dialect: DialectType = "duckdb";
   readonly supportsExplain = true;
   #instance: DuckDBInstance | null;
@@ -84,18 +100,26 @@ export class DuckdbPool implements Pool, GuardedWrite {
     const conn = await this.#connect();
     try {
       const [relations, columns, indexes, foreignKeys] = await Promise.all([
-        fetchRelations(conn, schemaName),
-        fetchAllColumns(conn, schemaName),
-        fetchAllIndexes(conn, schemaName),
-        fetchAllForeignKeys(conn, schemaName),
+        fetchRelations(conn),
+        fetchAllColumns(conn),
+        fetchAllIndexes(conn),
+        fetchAllForeignKeys(conn),
       ]);
-      const { tables, views } = buildSchemaItem(
-        relations,
-        columns,
-        indexes,
-        foreignKeys
-      );
-      return { schemas: [{ name: schemaName, tables, views }] };
+      const relationsOf = rowsBySchema(relations);
+      const columnsOf = rowsBySchema(columns);
+      const indexesOf = rowsBySchema(indexes);
+      const foreignKeysOf = rowsBySchema(foreignKeys);
+      return {
+        schemas: schemaNames(schemaName, relations).map((name) => ({
+          name,
+          ...buildSchemaItem(
+            relationsOf(name),
+            columnsOf(name),
+            indexesOf(name),
+            foreignKeysOf(name)
+          ),
+        })),
+      };
     } catch (error) {
       throw mapDuckdbError(error);
     } finally {
@@ -146,11 +170,78 @@ export class DuckdbPool implements Pool, GuardedWrite {
     }
   }
 
-  async executeWrite(
+  executeWrite(
     sql: string,
     params: BindValue[],
-    { schema, maxAffectedRows, signal }: GuardedWriteOptions
+    { maxAffectedRows, ...options }: GuardedWriteOptions
   ): Promise<{ affectedRows: number }> {
+    return this.#inWriteTransaction(options, async (conn) => {
+      const affectedRows = changedRows(await runStatement(conn, sql, params));
+      if (affectedRows > maxAffectedRows) {
+        throw tooManyRows(affectedRows, maxAffectedRows);
+      }
+      return { affectedRows };
+    });
+  }
+
+  executeRowWrites(
+    writes: readonly RowWrite[],
+    options: RowWriteOptions
+  ): Promise<{ affectedRows: number }> {
+    return this.#inWriteTransaction(options, (conn) =>
+      applyRowWrites(
+        writes,
+        {
+          read: async (sql, params) => {
+            const reader = await runStatement(conn, sql, params);
+            return reader.getRowsJson() as unknown[][];
+          },
+          write: async (sql, params) =>
+            changedRows(await runStatement(conn, sql, params)),
+        },
+        options.signal
+      )
+    );
+  }
+
+  async beginTransaction(schema: string | null): Promise<SqlTransaction> {
+    if (schema) {
+      validateSchemaName(schema);
+    }
+    const conn = await this.#connect();
+    try {
+      if (schema) {
+        await conn.run(`SET search_path = '${schema}'`);
+      }
+      await conn.run("BEGIN TRANSACTION");
+    } catch (error) {
+      tryDisconnect(conn);
+      throw mapDuckdbError(error);
+    }
+    return this.#transactions.start({
+      commit: () => conn.run("COMMIT"),
+      interrupt: async () => {
+        await Promise.resolve();
+        conn.interrupt();
+      },
+      // DuckDB has no savepoints. A statement that fails while it runs aborts
+      // the transaction, and then even this probe fails.
+      keep: () => conn.run("SELECT 1"),
+      mapError: mapDuckdbError,
+      mark: async () => {
+        await Promise.resolve();
+      },
+      query: (sql, maxRows) => queryStatement(conn, sql, maxRows),
+      release: () => tryDisconnect(conn),
+      rollback: () => conn.run("ROLLBACK"),
+      undo: () => conn.run("SELECT 1"),
+    });
+  }
+
+  async #inWriteTransaction<T>(
+    { schema, signal }: RowWriteOptions,
+    work: (conn: DuckDBConnection) => Promise<T>
+  ): Promise<T> {
     const conn = await this.#connect();
     const release = bindAbort(conn, signal);
     const timer = setTimeout(() => {
@@ -167,16 +258,12 @@ export class DuckdbPool implements Pool, GuardedWrite {
       }
       await conn.run("BEGIN TRANSACTION");
       try {
-        const reader = await runStatement(conn, sql, params);
-        const affectedRows = changedRows(reader);
-        if (affectedRows > maxAffectedRows) {
-          throw tooManyRows(affectedRows, maxAffectedRows);
-        }
+        const result = await work(conn);
         if (signal.aborted) {
           throw DbError.cancelled();
         }
         await conn.run("COMMIT");
-        return { affectedRows };
+        return result;
       } catch (error) {
         await conn.run("ROLLBACK").catch(() => null);
         throw error;
@@ -241,9 +328,9 @@ export class DuckdbPool implements Pool, GuardedWrite {
     }
   }
 
-  close(): Promise<void> {
+  async close(): Promise<void> {
     this.#instance = null;
-    return Promise.resolve();
+    await this.#transactions.rollbackAll();
   }
 
   #connect(): Promise<DuckDBConnection> {
@@ -271,6 +358,28 @@ function changedRows(reader: ReaderLike): number {
     : reader.rowsChanged;
 }
 
+async function queryStatement(
+  conn: DuckDBConnection,
+  sql: string,
+  maxRows: number
+): Promise<StatementOutcome> {
+  const reader = await runStatement(conn, sql);
+  const hasRows = reader.returnType === ResultReturnType.QUERY_RESULT;
+  const rows = hasRows ? (reader.getRowsJson() as unknown[][]) : [];
+  const shown = rows.slice(0, maxRows);
+  return {
+    affectedRows: changesRows(sql, "duckdb") ? changedRows(reader) : null,
+    result: {
+      columns: hasRows ? readerColumns(reader) : [],
+      executionTimeMs: 0,
+      isTruncated: rows.length > maxRows,
+      resultType: "tabular",
+      rowCount: shown.length,
+      rows: shown,
+    },
+  };
+}
+
 function tryDisconnect(conn: DuckDBConnection): void {
   try {
     conn.disconnect();
@@ -279,15 +388,43 @@ function tryDisconnect(conn: DuckDBConnection): void {
   }
 }
 
-function runStatement(
+const MAX_INT32 = 2_147_483_647;
+
+// The library picks a type from the value: it has none for NULL, and it
+// reads every whole number as 32-bit.
+const bindParam = (
+  statement: DuckDBPreparedStatement,
+  index: number,
+  value: BindValue
+): void => {
+  if (value === null) {
+    statement.bindNull(index);
+  } else if (typeof value === "string") {
+    statement.bindVarchar(index, value);
+  } else if (typeof value === "boolean") {
+    statement.bindBoolean(index, value);
+  } else if (!Number.isSafeInteger(value)) {
+    statement.bindDouble(index, value);
+  } else if (Math.abs(value) > MAX_INT32) {
+    statement.bindBigInt(index, BigInt(value));
+  } else {
+    statement.bindInteger(index, value);
+  }
+};
+
+async function runStatement(
   conn: DuckDBConnection,
   sql: string,
-  params?: BindValue[]
+  params: BindValue[] = []
 ): Promise<ReaderLike> {
-  if (!params || params.length === 0) {
+  if (params.length === 0) {
     return conn.runAndReadAll(sql);
   }
-  return conn.runAndReadAll(sql, params);
+  const statement = await conn.prepare(sql);
+  for (const [index, value] of params.entries()) {
+    bindParam(statement, index + 1, value);
+  }
+  return statement.runAndReadAll();
 }
 
 async function readOnly<T>(
@@ -420,14 +557,18 @@ export function mapDuckdbError(err: unknown): DbError {
   return new DbError(e.code ?? "DB_ERROR", message);
 }
 
-interface RelationRow {
+interface CatalogRow {
+  table_schema: string;
+}
+
+interface RelationRow extends CatalogRow {
   table_name: string;
   table_type: string;
   estimated_size: string | number | null;
   comment?: string | null;
 }
 
-interface ColumnRow {
+interface ColumnRow extends CatalogRow {
   table_name: string;
   column_name: string;
   data_type: string;
@@ -437,14 +578,14 @@ interface ColumnRow {
   comment?: string | null;
 }
 
-interface IndexRow {
+interface IndexRow extends CatalogRow {
   table_name: string;
   index_name: string;
   is_unique: boolean;
   expressions: string | null;
 }
 
-interface ForeignKeyRow {
+interface ForeignKeyRow extends CatalogRow {
   table_name: string;
   constraint_name: string | null;
   constraint_column_names: string[];
@@ -467,41 +608,38 @@ interface ViewLike {
   comment?: string;
 }
 
-async function fetchRelations(
-  conn: DuckDBConnection,
-  schema: string
-): Promise<RelationRow[]> {
+async function fetchRelations(conn: DuckDBConnection): Promise<RelationRow[]> {
   const reader = await conn.runAndReadAll(
-    `SELECT t.table_name AS table_name,
+    `SELECT t.table_schema AS table_schema,
+            t.table_name AS table_name,
             t.table_type AS table_type,
             dt.estimated_size AS estimated_size,
             COALESCE(dt.comment, dv.comment) AS comment
        FROM information_schema.tables t
        LEFT JOIN duckdb_tables() dt
-         ON dt.schema_name = t.table_schema
+         ON dt.database_name = t.table_catalog
+        AND dt.schema_name = t.table_schema
         AND dt.table_name  = t.table_name
        LEFT JOIN duckdb_views() dv
-         ON dv.schema_name = t.table_schema
+         ON dv.database_name = t.table_catalog
+        AND dv.schema_name = t.table_schema
         AND dv.view_name   = t.table_name
-       WHERE t.table_schema = $schema
-       ORDER BY t.table_name`,
-    { schema }
+       WHERE t.table_catalog = current_database()
+       ORDER BY t.table_schema, t.table_name`
   );
   return reader.getRowObjectsJson() as unknown as RelationRow[];
 }
 
-async function fetchAllColumns(
-  conn: DuckDBConnection,
-  schema: string
-): Promise<ColumnRow[]> {
+async function fetchAllColumns(conn: DuckDBConnection): Promise<ColumnRow[]> {
   const reader = await conn.runAndReadAll(
     `WITH pk_columns AS (
-       SELECT table_name, unnest(constraint_column_names) AS column_name
+       SELECT schema_name, table_name, unnest(constraint_column_names) AS column_name
          FROM duckdb_constraints()
-        WHERE schema_name = $schema
+        WHERE database_name = current_database()
           AND constraint_type = 'PRIMARY KEY'
      )
-     SELECT c.table_name      AS table_name,
+     SELECT c.schema_name     AS table_schema,
+            c.table_name      AS table_name,
             c.column_name     AS column_name,
             c.data_type       AS data_type,
             c.is_nullable     AS is_nullable,
@@ -510,45 +648,41 @@ async function fetchAllColumns(
             c.comment         AS comment
        FROM duckdb_columns() c
        LEFT JOIN pk_columns pk
-         ON pk.table_name  = c.table_name
+         ON pk.schema_name = c.schema_name
+        AND pk.table_name  = c.table_name
         AND pk.column_name = c.column_name
-       WHERE c.schema_name = $schema
-       ORDER BY c.table_name, c.column_index`,
-    { schema }
+       WHERE c.database_name = current_database()
+         AND NOT c.internal
+       ORDER BY c.schema_name, c.table_name, c.column_index`
   );
   return reader.getRowObjectsJson() as unknown as ColumnRow[];
 }
 
-async function fetchAllIndexes(
-  conn: DuckDBConnection,
-  schema: string
-): Promise<IndexRow[]> {
+async function fetchAllIndexes(conn: DuckDBConnection): Promise<IndexRow[]> {
   const reader = await conn.runAndReadAll(
-    `SELECT table_name, index_name, is_unique, expressions
+    `SELECT schema_name AS table_schema, table_name, index_name, is_unique, expressions
        FROM duckdb_indexes()
-      WHERE schema_name = $schema
+      WHERE database_name = current_database()
         AND NOT is_primary
-      ORDER BY table_name, index_name`,
-    { schema }
+      ORDER BY schema_name, table_name, index_name`
   );
   return reader.getRowObjectsJson() as unknown as IndexRow[];
 }
 
 async function fetchAllForeignKeys(
-  conn: DuckDBConnection,
-  schema: string
+  conn: DuckDBConnection
 ): Promise<ForeignKeyRow[]> {
   const reader = await conn.runAndReadAll(
-    `SELECT table_name,
+    `SELECT schema_name AS table_schema,
+            table_name,
             constraint_name,
             constraint_column_names,
             referenced_table,
             referenced_column_names
        FROM duckdb_constraints()
-      WHERE schema_name = $schema
+      WHERE database_name = current_database()
         AND constraint_type = 'FOREIGN KEY'
-      ORDER BY table_name, constraint_name`,
-    { schema }
+      ORDER BY schema_name, table_name, constraint_name`
   );
   return reader.getRowObjectsJson() as unknown as ForeignKeyRow[];
 }

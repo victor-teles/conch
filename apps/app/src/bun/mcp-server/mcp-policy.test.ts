@@ -249,6 +249,15 @@ describe("publicSchema", () => {
     expect(shown.tables.map((item) => item.name)).toStrictEqual(["users"]);
   });
 
+  it("finds a table by its schema and name", () => {
+    const shown = publicSchema(
+      schema([table("orders"), table("users")]),
+      "analytics",
+      ["public.users", "billing.orders"]
+    );
+    expect(shown.tables.map((item) => item.name)).toStrictEqual(["users"]);
+  });
+
   it("caps tables and columns", () => {
     const many = Array.from({ length: MAX_SCHEMA_TABLES + 5 }, (_, i) =>
       table(`t${i}`)

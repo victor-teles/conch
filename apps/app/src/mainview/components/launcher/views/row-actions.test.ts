@@ -20,6 +20,7 @@ const [command] = rootCommands({
   newBoard: vi.fn(),
   newSourceWidget: vi.fn(),
   openActivity: vi.fn(),
+  openEditor: vi.fn(),
   openHistory: vi.fn(),
   openImport: vi.fn(),
   openSettings: vi.fn(),
@@ -33,6 +34,21 @@ if (!command) {
   throw new Error("missing command");
 }
 
+const tableItem = {
+  id: "table-orders",
+  kind: "table" as const,
+  opens: true,
+  schema: "public",
+  table: {
+    columns: [],
+    foreignKeys: [],
+    indexes: [],
+    name: "orders",
+    rowEstimate: null,
+  },
+  type: "table" as const,
+};
+
 const ITEMS: RowMenuItem[] = [
   { connection, id: "ask", kind: "ask", prompt: "revenue" },
   { connection, id: "sql", kind: "sql", sql: "select 1" },
@@ -43,18 +59,7 @@ const ITEMS: RowMenuItem[] = [
     origin: "typed",
     value: { kind: "email", value: "ada@example.com" },
   },
-  {
-    id: "table-orders",
-    kind: "table",
-    schema: "public",
-    table: {
-      columns: [],
-      foreignKeys: [],
-      indexes: [],
-      name: "orders",
-      rowEstimate: null,
-    },
-  },
+  tableItem,
   { ask: makeRecent(), id: "recent-1", kind: "recent" },
   {
     alert: {
@@ -90,16 +95,30 @@ describe("rowActions", () => {
     }
   });
 
+  it("opens typed SQL in the editor instead of asking it", () => {
+    const typed = {
+      ask: makeRecent({ origin: "sql" }),
+      id: "recent-2",
+      kind: "recent",
+    } as const;
+    expect(labelsOf(typed)).toStrictEqual([
+      "Open in SQL Editor",
+      "Copy SQL",
+      "Remove from History",
+    ]);
+  });
+
   it.each([
     ["ask", ["Ask", "Copy Prompt"]],
-    ["sql", ["Run", "Copy SQL"]],
+    ["sql", ["Run", "Copy SQL", "Open in SQL Editor"]],
     ["lookup", ["Find", "Copy Value"]],
-    ["table", ["Preview Rows", "Copy Table Name", "Show Columns"]],
+    ["table", ["Open", "Copy Table Name", "Show Columns", "Preview as SQL"]],
     [
       "recent",
       [
         "Ask Again",
         "Run SQL (no AI)",
+        "Open in SQL Editor",
         "Copy SQL",
         "Copy Prompt",
         "Copy Ask Link",
@@ -125,6 +144,14 @@ describe("rowActions", () => {
       rowActions(itemOf(kind), { sqlRunnable: true })
     );
     expect(second?.label).toBe(label);
+  });
+
+  it("only previews tables of an engine that cannot open them", () => {
+    expect(labelsOf({ ...tableItem, opens: false })).toStrictEqual([
+      "Preview Rows",
+      "Copy Table Name",
+      "Show Columns",
+    ]);
   });
 
   it("disables Run SQL when the stored SQL cannot run", () => {

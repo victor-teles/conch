@@ -146,6 +146,18 @@ describe("formatSchemaForPrompt — content", () => {
     expect(output).toContain("View: analytics.active_users (id, email)");
   });
 
+  it("qualifies a default schema that is not the current one", () => {
+    const schema: SchemaInfo = {
+      schemas: [
+        { name: "app", tables: [], views: [] },
+        { name: "public", tables: [usersTable], views: [] },
+      ],
+    };
+    expect(formatSchemaForPrompt(schema, "postgresql")).toContain(
+      "Table: public.users"
+    );
+  });
+
   it("notes omitted tables", () => {
     const output = formatSchemaForPrompt(makeSchema([usersTable]), "mysql", {
       omittedTables: 12,

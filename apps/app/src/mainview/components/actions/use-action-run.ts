@@ -1,6 +1,11 @@
 import { useCallback, useReducer } from "react";
 
-import type { ActionContext, ActionPreview, ListedAction } from "@/lib/ipc";
+import type {
+  ActionContext,
+  ActionOutcome,
+  ActionPreview,
+  ListedAction,
+} from "@/lib/ipc";
 
 import { failureOf } from "@/components/widgets/use-widget-run";
 import { copyText } from "@/lib/clipboard";
@@ -60,16 +65,19 @@ export const useActionRun = (announce: (text: string) => void) => {
     [run]
   );
 
-  const confirm = useCallback(async () => {
+  const confirm = useCallback(async (): Promise<ActionOutcome | null> => {
     if (state.phase !== "confirm") {
-      return;
+      return null;
     }
     const { token } = state.preview;
     dispatch({ type: "run" });
     try {
-      dispatch({ outcome: await executeAction(token), type: "finish" });
+      const outcome = await executeAction(token);
+      dispatch({ outcome, type: "finish" });
+      return outcome;
     } catch (error) {
       dispatch({ failure: failureOf(error), type: "fail" });
+      return null;
     }
   }, [state]);
 

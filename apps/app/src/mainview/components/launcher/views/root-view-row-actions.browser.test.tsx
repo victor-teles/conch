@@ -25,6 +25,7 @@ const RECENT = makeRecent({
 });
 
 interface AskSpies {
+  editSql: Mock<RootAskActions["editSql"]>;
   start: Mock<RootAskActions["start"]>;
   startSql: Mock<RootAskActions["startSql"]>;
   reopen?: Mock<() => void>;
@@ -37,6 +38,7 @@ function Harness({ ask }: { ask: AskSpies }) {
   return (
     <RootView
       ask={{
+        editSql: ask.editSql,
         lastAnswerId: ask.lastAnswerId ?? null,
         reopen: ask.reopen ?? null,
         start: ask.start,
@@ -55,9 +57,11 @@ function Harness({ ask }: { ask: AskSpies }) {
         openActivity: vi.fn(),
         openApp: vi.fn(),
         openBoard: vi.fn(),
+        openEditor: vi.fn(),
         openHistory: vi.fn(),
         openImport: vi.fn(),
         openSettings: vi.fn(),
+        openTable: vi.fn(),
         openThemes: vi.fn(),
         renameApp: vi.fn(),
         renameBoard: vi.fn(),
@@ -70,8 +74,8 @@ function Harness({ ask }: { ask: AskSpies }) {
   );
 }
 
-const setup = async (shown: Partial<AskSpies> = {}) => {
-  let recents = [RECENT];
+const setup = async (shown: Partial<AskSpies> = {}, stored = [RECENT]) => {
+  let recents = stored;
   const deleteRecentAsk = vi.fn((payload: Record<string, unknown>) => {
     recents = recents.filter((recent) => recent.id !== payload.askId);
     return null;
@@ -92,6 +96,7 @@ const setup = async (shown: Partial<AskSpies> = {}) => {
   });
   store.active = { connectionId: "analytics", database: null };
   const ask: AskSpies = {
+    editSql: vi.fn<RootAskActions["editSql"]>(),
     start: vi.fn<RootAskActions["start"]>(),
     startSql: vi.fn<RootAskActions["startSql"]>(),
     ...shown,
@@ -149,6 +154,13 @@ describe("row actions at the root", () => {
     await expect
       .element(screen.getByRole("contentinfo"))
       .toHaveTextContent("Copied link");
+  });
+
+  it("opens typed SQL in the editor on Enter", async () => {
+    const { ask } = await setup({}, [{ ...RECENT, origin: "sql" }]);
+    await userEvent.keyboard("{Enter}");
+    expect(ask.editSql).toHaveBeenCalledWith(RECENT.sql, "analytics");
+    expect(ask.start).not.toHaveBeenCalled();
   });
 
   it("runs the stored SQL without the AI on Command-Enter", async () => {

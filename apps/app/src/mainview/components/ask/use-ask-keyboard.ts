@@ -9,6 +9,7 @@ interface UseAskKeyboardOptions {
   views: readonly CardViewKind[];
   onCancel: () => void;
   onCopySql: () => void;
+  onEditSql: (() => void) | null;
   onToggleSql: () => void;
   onSelectView: (view: CardViewKind) => void;
   onSave: () => void;
@@ -29,6 +30,7 @@ export const useAskKeyboard = ({
   views,
   onCancel,
   onCopySql,
+  onEditSql,
   onToggleSql,
   onSelectView,
   onSave,
@@ -68,6 +70,11 @@ export const useAskKeyboard = ({
         onToggleActions();
         return;
       }
+      if (event.key.toLowerCase() === "e" && event.shiftKey) {
+        event.preventDefault();
+        onEditSql?.();
+        return;
+      }
       if (event.key === "e") {
         event.preventDefault();
         onToggleSql();
@@ -88,6 +95,7 @@ export const useAskKeyboard = ({
       busy,
       onCancel,
       onCopySql,
+      onEditSql,
       onFindInputs,
       onSave,
       onSelectView,

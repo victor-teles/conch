@@ -1,9 +1,14 @@
+import type { OpenTableRequest } from "@conch/rpc";
+
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import { userEvent } from "vitest/browser";
 
 import { AppProviders } from "@/components/app-providers";
+import { demoSchemaPeek } from "@/lib/browser-schema-stub";
+import { createTableEmulator } from "@/lib/browser-table-stub";
 import { sqlPreview } from "@/test/action-fixtures";
+import { makeConnection } from "@/test/connection-fixture";
 import { emitIpcMessage } from "@/test/ipc-mock";
 import { mockLauncherIpc } from "@/test/launcher-ipc";
 import {
@@ -338,6 +343,52 @@ describe("launcherPanel", () => {
     await expect.element(input).toHaveFocus();
     const field = input.element() as HTMLInputElement;
     expect([field.selectionStart, field.selectionEnd]).toStrictEqual([0, 3]);
+  });
+
+  it("keeps a table with unsaved changes until they are dropped", async () => {
+    const tables = createTableEmulator({
+      connectionName: () => ({ environment: null, name: "analytics" }),
+      isAllowed: () => true,
+    });
+    const store = mockLauncherIpc({
+      connections: [makeConnection({ id: "analytics", name: "analytics" })],
+      handlers: {
+        hideLauncher: () => hideLauncher(),
+        openTable: (payload) => tables.openTable(payload as OpenTableRequest),
+        peekSchema: demoSchemaPeek,
+        resizeLauncher: (payload) => resizeLauncher(payload),
+      },
+    });
+    store.active = { connectionId: "analytics", database: null };
+    const screen = renderLauncher();
+    await screen
+      .getByRole("combobox", { name: "Search commands" })
+      .fill("#orders");
+    await expect
+      .element(screen.getByRole("option", { name: /orders/ }))
+      .toHaveAttribute("aria-selected", "true");
+    await userEvent.keyboard("{Enter}");
+    const grid = screen.getByRole("grid", { name: "Rows of orders" });
+    await expect.element(grid).toHaveFocus();
+    await userEvent.keyboard("{Meta>}{Backspace}{/Meta}");
+    await expect.element(screen.getByText("1 unsaved change")).toBeVisible();
+
+    emitIpcMessage("launcherNavigate", { view: "settings" });
+    await expect
+      .element(screen.getByText(/Press Esc again to discard/))
+      .toBeVisible();
+    expect(
+      screen.getByRole("heading", { name: "Settings" }).query()
+    ).toBeNull();
+
+    await userEvent.keyboard("{Escape}");
+    await expect
+      .element(screen.getByRole("combobox", { name: "Search commands" }))
+      .toBeVisible();
+    emitIpcMessage("launcherNavigate", { view: "settings" });
+    await expect
+      .element(screen.getByRole("heading", { name: "Settings" }))
+      .toBeVisible();
   });
 
   it("adds a connection in the editor and selects it back at root", async () => {

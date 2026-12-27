@@ -14,6 +14,7 @@ import type {
   HttpEndpointInput,
   McpServerInput,
   McpSettingsUpdate,
+  OpenTableRequest,
   PreviewSourceRequest,
   RunSqlParams,
   SetMcpToolReadRequest,
@@ -41,6 +42,8 @@ import { createMcpEmulator } from "@/lib/browser-mcp-stub";
 import { recordedAssumptions } from "@/lib/browser-refine-stub";
 import { demoSchemaPeek } from "@/lib/browser-schema-stub";
 import { createSourceEmulator } from "@/lib/browser-source-stub";
+import { createSqlEditorEmulator } from "@/lib/browser-sql-editor-stub";
+import { createTableEmulator } from "@/lib/browser-table-stub";
 import { createThemeEmulator } from "@/lib/browser-theme-stub";
 import { createWatchEmulator } from "@/lib/browser-watch-stub";
 import { createWidgetEmulator } from "@/lib/browser-widget-stub";
@@ -342,6 +345,14 @@ const finishWelcome = (
   emit("launcherNavigate", { view: tryView ?? "root" });
 };
 
+const connectionSummary = (id: string) => {
+  const connection = readConnections().find((item) => item.id === id);
+  return {
+    environment: connection?.environment ?? null,
+    name: connection?.name ?? id,
+  };
+};
+
 const createDispatcher = (emit: EmitMessage) => {
   const ai = createAiSettingsStore();
   const hotkeys = createHotkeyEmulator(emit);
@@ -349,13 +360,7 @@ const createDispatcher = (emit: EmitMessage) => {
   const sources = createSourceEmulator();
   const widgets = createWidgetEmulator(sources);
   const actions = createActionEmulator({
-    connectionName: (id) => {
-      const connection = readConnections().find((item) => item.id === id);
-      return {
-        environment: connection?.environment ?? null,
-        name: connection?.name ?? id,
-      };
-    },
+    connectionName: connectionSummary,
     endpointOf: (id) =>
       sources.listHttpEndpoints().find((endpoint) => endpoint.id === id) ??
       null,
@@ -367,6 +372,17 @@ const createDispatcher = (emit: EmitMessage) => {
         : [],
     widgetById: (id) =>
       widgets.listWidgets().find((widget) => widget.id === id) ?? null,
+  });
+  const tables = createTableEmulator({
+    connectionName: connectionSummary,
+    isAllowed: (id) => actions.isAllowed("connection", id),
+  });
+  const editor = createSqlEditorEmulator({
+    connectionName: connectionSummary,
+    emit: (message) => emit("editorTransactionChanged", message),
+    isAllowed: (id) => actions.isAllowed("connection", id),
+    preview: tables.preview,
+    remember: widgets.rememberAsk,
   });
   const boards = createBoardEmulator({
     now: () => new Date(),
@@ -435,6 +451,7 @@ const createDispatcher = (emit: EmitMessage) => {
     applyImport: (payload) => bundles.applyImport(payload),
     ask: (payload) => asks.ask(payload as AskParams),
     cancelAsk: (payload) => asks.cancel((payload as { askId: string }).askId),
+    cancelEditorRun: noop,
     cancelLookup: (payload) =>
       lookups.cancel((payload as { lookupId: string }).lookupId),
     cancelWidgetRun: noop,
@@ -467,15 +484,20 @@ const createDispatcher = (emit: EmitMessage) => {
     discardActionToken: async (payload) => {
       const { token } = payload as { token: string };
       const apps = await miniApps;
-      return apps.discard(token)
+      return tables.discard(token) ||
+        editor.discard(token) ||
+        apps.discard(token)
         ? undefined
         : actionRequests.discardActionToken?.(payload);
     },
     disconnectFromDatabase: noop,
     executeAction: async (payload) => {
+      const { token } = payload as { token: string };
       const apps = await miniApps;
       return (
-        apps.execute((payload as { token: string }).token) ??
+        tables.execute(token) ??
+        editor.execute(token) ??
+        apps.execute(token) ??
         actionRequests.executeAction?.(payload)
       );
     },
@@ -491,6 +513,8 @@ const createDispatcher = (emit: EmitMessage) => {
     getBoard: (payload) => boards.getBoard(payload as { boardId: string }),
     getClipboardLookups: () => ({ enabled: readClipboardLookups() }),
     getConnections: () => readConnections(),
+    getEditorTransaction: (payload) =>
+      editor.getTransaction(payload as { connectionId: string }),
     getExperimental: () => ({
       enabled: readExperimental(),
       hasActivity: actions.listActionActivity().activity.length > 0,
@@ -523,6 +547,7 @@ const createDispatcher = (emit: EmitMessage) => {
       openBoardTab((payload as { boardId: string }).boardId);
     },
     openLoginItemSettings: noop,
+    openTable: (payload) => tables.openTable(payload as OpenTableRequest),
     openWelcome: () => {
       window.open("#/welcome/main", "_blank");
     },
@@ -532,6 +557,16 @@ const createDispatcher = (emit: EmitMessage) => {
     peekSchema: () => demoSchemaPeek(),
     pickCaCertificate: () => BROWSER_CA_CERT_PATH,
     pickSshIdentityFile: () => BROWSER_SSH_IDENTITY_PATH,
+    prepareEditorCommit: (payload) =>
+      editor.prepareCommit(payload as { connectionId: string }),
+    prepareEditorStatement: (payload) =>
+      editor.prepareStatement(
+        payload as Parameters<typeof editor.prepareStatement>[0]
+      ),
+    prepareRowChanges: (payload) =>
+      tables.prepareRowChanges(
+        payload as Parameters<typeof tables.prepareRowChanges>[0]
+      ),
     previewImport: (payload) =>
       bundles.previewImport(payload as { source: ImportSource }),
     previewSource: (payload) =>
@@ -550,6 +585,8 @@ const createDispatcher = (emit: EmitMessage) => {
     revealLog: () => null,
     revealSaved: noop,
     rotateMcpToken: () => mcp.rotateMcpToken(),
+    runEditorStatement: (payload) =>
+      editor.run(payload as Parameters<typeof editor.run>[0]),
     runSql: (payload) => asks.runSql(payload as RunSqlParams),
     runWidget: async (payload) => {
       const request = payload as RunWidgetRequest;

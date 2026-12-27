@@ -43,6 +43,15 @@ export const answeredOf = (
   };
 };
 
+export const editableSqlOf = (state: AskState): string | null => {
+  const turn = shownTurn(state);
+  const sql = turn?.sql ?? state.sql;
+  const dialect = turn?.dialect ?? state.dialect;
+  return state.source !== "match" && sql && dialect && isSqlDialect(dialect)
+    ? sql
+    : null;
+};
+
 // Widgets bind template values as SQL parameters, so only SQL answers save.
 export const saveUnavailableOf = (state: AskState): boolean => {
   const dialect = shownTurn(state)?.dialect;

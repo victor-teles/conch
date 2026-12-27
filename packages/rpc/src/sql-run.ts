@@ -6,6 +6,16 @@ import { LookupValueSchema } from "./lookup.ts";
 
 export const MAX_RAW_SQL = 20_000;
 
+const MAX_SQL_PROMPT = 300;
+
+// The one-line name History shows for SQL that was typed, not asked for.
+export const sqlPrompt = (sql: string): string => {
+  const line = sql.replaceAll(/\s+/g, " ").trim();
+  return line.length > MAX_SQL_PROMPT
+    ? `${line.slice(0, MAX_SQL_PROMPT - 1)}…`
+    : line;
+};
+
 export const SqlRunSource = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("sql"),

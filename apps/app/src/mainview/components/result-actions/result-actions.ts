@@ -6,6 +6,7 @@ import {
   FileTextIcon,
   ImageIcon,
   LayoutGridIcon,
+  SquarePenIcon,
   TableIcon,
 } from "lucide-react";
 
@@ -20,7 +21,7 @@ export type ExportActionId =
   | "copy-png"
   | "save-csv";
 
-export type AskOnlyActionId = "save-widget" | "add-to-board";
+export type AskOnlyActionId = "edit-sql" | "save-widget" | "add-to-board";
 
 export type ResultActionId = ExportActionId | AskOnlyActionId;
 
@@ -105,9 +106,17 @@ export const exportActions = ({
 };
 
 export const askResultActions = (
-  context: ResultContext & { canSave: boolean }
+  context: ResultContext & { canEditSql: boolean; canSave: boolean }
 ): ResultAction[] => [
   ...exportActions(context),
+  {
+    disabled: !context.canEditSql,
+    icon: SquarePenIcon,
+    id: "edit-sql",
+    keys: ["⇧", "⌘", "E"],
+    label: "Open in SQL Editor",
+    tone: "default",
+  },
   {
     disabled: !context.canSave,
     icon: BookmarkPlusIcon,

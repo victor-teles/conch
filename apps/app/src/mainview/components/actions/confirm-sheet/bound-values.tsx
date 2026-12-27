@@ -25,7 +25,7 @@ export function BoundValues({ bound }: { bound: readonly BoundValue[] }) {
         {bound.map((item) => (
           <tr
             className="border-t border-panel-border align-top"
-            key={item.name}
+            key={`${item.name} ${item.detail}`}
           >
             <th
               className="w-0 py-1.5 pr-3 text-left font-mono font-normal whitespace-nowrap text-panel-muted"

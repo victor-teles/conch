@@ -90,9 +90,15 @@ const NOUNS: Record<WriteTargetKind, string> = {
   mcp: "server",
 };
 
+const WRITERS: Record<WriteTargetKind, string> = {
+  connection: "The SQL editor, row edits and saved actions",
+  http: "Saved actions",
+  mcp: "Saved actions",
+};
+
 export const allowWritesPrompt = (kind: WriteTargetKind, name: string) => ({
   confirmLabel: "Allow Write Actions",
-  detail: `Saved actions will be able to change data on this ${NOUNS[kind]}. Every write still asks you first.`,
+  detail: `${WRITERS[kind]} will be able to change data on this ${NOUNS[kind]}. Nothing is saved before you confirm it.`,
   message: `Allow write actions on ${name}?`,
   title: "Allow write actions",
 });

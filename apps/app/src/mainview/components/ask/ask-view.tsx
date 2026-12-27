@@ -28,7 +28,12 @@ import {
   askCardSlots,
   askOverlayHeight,
 } from "./ask-actions-layer";
-import { answeredOf, saveUnavailableOf, viewsOf } from "./ask-answer";
+import {
+  answeredOf,
+  editableSqlOf,
+  saveUnavailableOf,
+  viewsOf,
+} from "./ask-answer";
 import { AskBody } from "./ask-body";
 import { askFooterHints, chainHintOf } from "./ask-footer-hints";
 import { askAnnouncement, headerSegments, statusLabel } from "./ask-labels";
@@ -68,6 +73,7 @@ interface AskViewProps {
   onReviewInputs: (draft: WidgetDraft) => void;
   onRunWidget: (widgetId: string) => void;
   onAddToBoard: (widgetId: string) => void;
+  onEditSql: (sql: string, connectionId: string) => void;
 }
 
 export function AskView({
@@ -77,6 +83,7 @@ export function AskView({
   onReviewInputs,
   onRunWidget,
   onAddToBoard,
+  onEditSql,
 }: AskViewProps) {
   const { activeConnection } = useConnections();
   const { state, cancel, selectView, stepTurn, toggleSql } = session;
@@ -121,9 +128,17 @@ export function AskView({
       copy(state.sql);
     }
   }, [copy, state.sql]);
+  const editable = busy ? null : editableSqlOf(state);
+  const connectionId = activeConnection?.id;
+  const editSql = useMemo(
+    () =>
+      editable && connectionId ? () => onEditSql(editable, connectionId) : null,
+    [connectionId, editable, onEditSql]
+  );
   const menu = useAskActionsMenu({
     canSave: answered !== null,
     copySql,
+    editSql,
     focusInput: field.focusInput,
     onAddToBoard,
     saving,
@@ -138,6 +153,7 @@ export function AskView({
     busy,
     onCancel: cancel,
     onCopySql: copySql,
+    onEditSql: editSql,
     onFindInputs: saving.findInputs,
     onSave: saving.beginNaming,
     onSelectView: selectView,

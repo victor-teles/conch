@@ -92,7 +92,7 @@ test.describe("launcher input modes", () => {
     );
   });
 
-  test("peeks a table and previews its rows", async ({ page }) => {
+  test("peeks a table and opens its rows", async ({ page }) => {
     await seedWorkspace(page);
     await page.goto("/");
 
@@ -106,7 +106,9 @@ test.describe("launcher input modes", () => {
     ).toContainText("customer_id");
     await searchBox(page).press("Enter");
 
-    await expect(page.getByRole("heading", { name: "Orders" })).toBeVisible();
+    await expect(
+      page.getByRole("grid", { name: "Rows of orders" })
+    ).toBeFocused();
   });
 
   test("switches connection with @ and a space", async ({ page }) => {

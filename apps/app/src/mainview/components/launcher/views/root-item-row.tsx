@@ -156,12 +156,10 @@ export function RootItemRow({ item, context }: RootItemRowProps) {
     case "table": {
       return (
         <TableRow
-          id={item.id}
+          entry={item}
           onHover={onHover}
           onRun={onRun}
-          schema={item.schema}
           selected={selected}
-          table={item.table}
         />
       );
     }

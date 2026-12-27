@@ -8,6 +8,7 @@
     "./client": "./src/client.ts",
     "./connection-options": "./src/connection-options.ts",
     "./mini-apps": "./src/mini-apps.ts",
+    "./table-rows": "./src/table-rows.ts",
     "./themes": "./src/themes.ts",
     "./tls": "./src/tls.ts"
   },

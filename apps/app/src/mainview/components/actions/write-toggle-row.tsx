@@ -8,8 +8,12 @@ import { cn } from "@/lib/utils";
 
 import { useWritePermission } from "./use-write-permission";
 
-const DESCRIPTION =
-  "Saved actions can change data here. Every write asks you first.";
+const DESCRIPTIONS: Record<WriteTargetKind, string> = {
+  connection:
+    "The SQL editor, row edits and saved actions can change data here. Nothing is saved before you confirm it.",
+  http: "Saved actions can change data here. Every write asks you first.",
+  mcp: "Saved actions can change data here. Every write asks you first.",
+};
 
 interface WriteToggleRowProps {
   kind: WriteTargetKind;
@@ -26,7 +30,7 @@ export function WriteToggleRow({ kind, id }: WriteToggleRowProps) {
     <SettingRow
       description={
         <span aria-live="polite" className={cn(error && "text-danger-ink")}>
-          {error ?? DESCRIPTION}
+          {error ?? DESCRIPTIONS[kind]}
         </span>
       }
       label="Allow write actions"

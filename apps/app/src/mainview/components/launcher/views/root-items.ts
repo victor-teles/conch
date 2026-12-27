@@ -1,7 +1,8 @@
-import type { LookupValue, TableItem } from "@conch/core/client";
+import type { LookupValue } from "@conch/core/client";
 
 import type { FormState } from "@/components/connection-form/connection-form-state";
 import type { LauncherCommand } from "@/components/launcher/root-commands";
+import type { CatalogTable } from "@/components/launcher/schema/table-search";
 import type { RootAlert } from "@/components/watches/use-alerts";
 import type { DatabaseConnection } from "@/lib/connections";
 import type { Ranked } from "@/lib/fuzzy-match";
@@ -30,7 +31,7 @@ export type RootItem =
     }
   | { kind: "alert"; id: string; alert: RootAlert }
   | { kind: "sql"; id: string; sql: string; connection: DatabaseConnection }
-  | { kind: "table"; id: string; schema: string; table: TableItem }
+  | ({ kind: "table"; opens: boolean } & CatalogTable)
   | { kind: "draft"; id: string; draft: FormState }
   | {
       kind: "lookup";

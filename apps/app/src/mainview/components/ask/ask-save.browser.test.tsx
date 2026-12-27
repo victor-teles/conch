@@ -39,6 +39,7 @@ function Harness({
   return (
     <div data-testid="ask-harness" style={{ width: 760 }}>
       <AskView
+        onEditSql={vi.fn()}
         inputRef={inputRef}
         onAddToBoard={onAddToBoard}
         onOpenSettings={vi.fn()}

@@ -17,6 +17,7 @@ const [command] = rootCommands({
   newBoard: vi.fn(),
   newSourceWidget: vi.fn(),
   openActivity: vi.fn(),
+  openEditor: vi.fn(),
   openHistory: vi.fn(),
   openImport: vi.fn(),
   openSettings: vi.fn(),
