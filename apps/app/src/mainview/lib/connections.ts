@@ -1,3 +1,5 @@
+import type { DialectType } from "@conch/core/client";
+
 import type { DatabaseConnection as IpcDatabaseConnection } from "@/lib/ipc";
 
 import {
@@ -61,13 +63,20 @@ export const DEFAULT_PORTS: Record<DatabaseType, number> = {
   sqlite: 0,
 };
 
+const SQL_DIALECTS: Partial<Record<DatabaseType, DialectType>> = {
+  clickhouse: "clickhouse",
+  duckdb: "duckdb",
+  mssql: "tsql",
+  mysql: "mysql",
+  postgresql: "postgresql",
+  sqlite: "sqlite",
+};
+
+export const sqlDialectOf = (type: DatabaseType): DialectType | null =>
+  SQL_DIALECTS[type] ?? null;
+
 export const isSqlDatabase = (type: DatabaseType): boolean =>
-  type === "postgresql" ||
-  type === "mysql" ||
-  type === "sqlite" ||
-  type === "clickhouse" ||
-  type === "duckdb" ||
-  type === "mssql";
+  sqlDialectOf(type) !== null;
 
 const normalizeConnection = (
   raw: Partial<DatabaseConnection> & Pick<DatabaseConnection, "id">

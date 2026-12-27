@@ -11,11 +11,13 @@ export type RequestHandlers = {
 };
 
 export type LauncherOnlyMethod =
+  | "cancelEditorRun"
   | "deleteAction"
   | "deleteMiniApp"
   | "duplicateMiniApp"
   | "discardActionToken"
   | "executeAction"
+  | "getEditorTransaction"
   | "getLoginItem"
   | "listActionActivity"
   | "listActions"
@@ -27,10 +29,13 @@ export type LauncherOnlyMethod =
   | "pickCaCertificate"
   | "pickSshIdentityFile"
   | "prepareAction"
+  | "prepareEditorCommit"
+  | "prepareEditorStatement"
   | "prepareMiniAppAction"
   | "prepareRowChanges"
   | "proposeAction"
   | "reviewAction"
+  | "runEditorStatement"
   | "saveAction"
   | "setLauncherHotkey"
   | "setLoginItem"
@@ -80,6 +85,7 @@ export const launcherOnlyRefusals = (): Pick<
   RequestHandlers,
   LauncherOnlyMethod
 > => ({
+  cancelEditorRun: refuseOutsideLauncher,
   deleteAction: refuseOutsideLauncher,
   deleteMiniApp: refuseOutsideLauncher,
   deleteTheme: refuseOutsideLauncher,
@@ -87,6 +93,7 @@ export const launcherOnlyRefusals = (): Pick<
   duplicateMiniApp: refuseOutsideLauncher,
   executeAction: refuseOutsideLauncher,
   exportTheme: refuseOutsideLauncher,
+  getEditorTransaction: refuseOutsideLauncher,
   getLoginItem: refuseOutsideLauncher,
   importTheme: refuseOutsideLauncher,
   listActionActivity: refuseOutsideLauncher,
@@ -99,10 +106,13 @@ export const launcherOnlyRefusals = (): Pick<
   pickCaCertificate: refuseOutsideLauncher,
   pickSshIdentityFile: refuseOutsideLauncher,
   prepareAction: refuseOutsideLauncher,
+  prepareEditorCommit: refuseOutsideLauncher,
+  prepareEditorStatement: refuseOutsideLauncher,
   prepareMiniAppAction: refuseOutsideLauncher,
   prepareRowChanges: refuseOutsideLauncher,
   proposeAction: refuseOutsideLauncher,
   reviewAction: refuseOutsideLauncher,
+  runEditorStatement: refuseOutsideLauncher,
   saveAction: refuseOutsideLauncher,
   saveTheme: refuseOutsideLauncher,
   setLauncherHotkey: refuseOutsideLauncher,

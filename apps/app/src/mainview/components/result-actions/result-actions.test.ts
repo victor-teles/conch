@@ -48,9 +48,14 @@ describe("exportActions", () => {
 });
 
 describe("askResultActions", () => {
-  it("appends Save as Widget and Add to Board", () => {
-    const actions = askResultActions({ ...answered, canSave: true });
-    expect(ids(actions).slice(-2)).toStrictEqual([
+  it("appends the editor, Save as Widget and Add to Board", () => {
+    const actions = askResultActions({
+      ...answered,
+      canEditSql: true,
+      canSave: true,
+    });
+    expect(ids(actions).slice(-3)).toStrictEqual([
+      "edit-sql",
       "save-widget",
       "add-to-board",
     ]);
@@ -59,6 +64,7 @@ describe("askResultActions", () => {
 
   it("disables saving when the answer can't be saved", () => {
     const actions = askResultActions({
+      canEditSql: false,
       canSave: false,
       hasRows: false,
       hasSql: true,

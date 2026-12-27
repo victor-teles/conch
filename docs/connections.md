@@ -27,6 +27,23 @@ Agents see every schema and view of a connection you expose, not only the defaul
 
 `#` lists the tables and views of every schema on PostgreSQL, SQL Server and DuckDB. Type `billing.invoices` to find a table in one schema. Questions can use all of them too. Views open read-only.
 
+## The SQL editor
+
+Press `Cmd + E` to write SQL for the active connection. Separate statements with a semicolon: `Cmd + Enter` runs the one the cursor is in, or what you selected, and `Cmd + Shift + Enter` runs all of them and stops at the first error. Each statement gets its own result, and what you ran is kept in History. A script of more than 10 statements is not, so it can't push your questions out.
+
+The editor keeps its text for each connection until you quit Conch.
+
+### Transactions
+
+Statements that only read run on their own. The first one that changes something opens a transaction, after Conch asks once per connection before it allows changes. A bar shows the transaction for as long as it is open:
+
+- **Commit** (`Cmd + S`, or a `COMMIT` statement) shows every statement and saves them after you confirm.
+- **Roll Back** (or a `ROLLBACK` statement) drops them.
+
+A statement that fails is undone and the transaction stays open, except in DuckDB, where some errors end it. Leaving the editor rolls an open transaction back, and so do closing the connection and 10 minutes without a statement.
+
+A few statements can't be undone by the database, such as `VACUUM`, `CREATE DATABASE` or most MySQL schema changes. Those run alone, after their own confirmation. ClickHouse only reads.
+
 ## Editing rows
 
 Press `#`, choose a table and press `Enter` to open its rows. Conch asks once per connection before it allows changes; to turn them off again, edit the connection and clear **Allow write actions**.

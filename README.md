@@ -35,6 +35,7 @@ The first time it opens, a short welcome sets your hotkey, your first database a
 
 - **Ask.** Type a question and press `Enter`. The panel shows the SQL as it is written, runs it read-only, and draws a chart, a KPI or a table. Press `Enter` again to refine the answer in place.
 - **Skip the AI when you want.** `>` runs your own SQL, `#` opens a table so you can filter and edit its rows, and a pasted id or email finds every table that holds it. None of these calls the AI.
+- **Write SQL.** `Cmd + E` opens an editor with table and column completion. It runs a statement or a whole script, and holds changes in a transaction until you commit or roll back.
 - **Keep answers.** Save an answer as a widget with typed inputs such as a date range or a region. Widgets run the saved SQL with bind parameters and never call the AI again.
 - **Put them on screen.** Boards are windows with a grid of widgets that refresh on a schedule. A watch keeps one widget in the menu bar and notifies you when it crosses a line.
 - **Let your agents ask.** Turn on the MCP server and Claude Code or Cursor can ask questions and run widgets on the connections you choose: read-only, without your credentials, with an audit log.
@@ -49,7 +50,8 @@ Conch works with **PostgreSQL**, **MySQL**, **SQLite**, **DuckDB**, **MongoDB** 
 | `Enter`                  | Ask, refine, run a widget or open a board |
 | `Cmd + K`                | Actions for the selected row              |
 | `>` / `#` / `@`          | Run SQL, browse tables, switch connection |
-| `Cmd + Y`                | Search every past question                |
+| `Cmd + E`                | Open the SQL editor                       |
+| `Cmd + Y`                | Search past questions and SQL             |
 | `Esc`                    | Go back, clear the field, then close      |
 
 Every shortcut: [Keyboard shortcuts](docs/keyboard-shortcuts.md).

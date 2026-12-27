@@ -10,7 +10,11 @@ import type { RootAlert } from "@/components/watches/use-alerts";
 import type { RootItem } from "./root-items";
 
 import { isShownAnswer } from "./root-items";
-import { PREVIEW_ROWS_LABEL, SHOW_ANSWER_LABEL } from "./row-actions";
+import {
+  EDIT_KEYS,
+  PREVIEW_ROWS_LABEL,
+  SHOW_ANSWER_LABEL,
+} from "./row-actions";
 
 const ACTIONS_HINT: FooterHint = { keys: ["⌘", "K"], label: "Actions" };
 const INPUTS_HINT: FooterHint = { keys: ["⇥"], label: "Inputs" };
@@ -40,6 +44,7 @@ interface UseRootKeyboardOptions {
   onRun: (item: RootItem | null) => void;
   onOpenActions: (item: RootItem) => void;
   onOpenInputs: (widgetId: string) => void;
+  onOpenEditor: (() => void) | null;
   onOpenHistory: () => void;
   onDismissAlert: (alert: RootAlert) => void;
   onRowShortcut: (item: RootItem, keys: readonly string[]) => void;
@@ -83,17 +88,12 @@ const runEnter = (
 
 const runMetaShortcut = (
   event: KeyboardEvent<HTMLInputElement>,
-  openHistory: () => void,
-  openActions: () => void
+  shortcuts: Readonly<Record<string, () => void>>
 ): void => {
-  if (!event.metaKey || (event.key !== "y" && event.key !== "k")) {
-    return;
-  }
-  event.preventDefault();
-  if (event.key === "y") {
-    openHistory();
-  } else {
-    openActions();
+  const run = event.metaKey ? shortcuts[event.key] : undefined;
+  if (run) {
+    event.preventDefault();
+    run();
   }
 };
 
@@ -102,6 +102,7 @@ export const useRootKeyboard = ({
   move,
   onRun,
   onOpenActions,
+  onOpenEditor,
   onOpenInputs,
   onOpenHistory,
   onDismissAlert,
@@ -149,21 +150,28 @@ export const useRootKeyboard = ({
         onOpenInputs(selected.widget.id);
         return;
       }
-      runMetaShortcut(
-        event,
-        () => onOpenHistory(),
-        () => {
+      runMetaShortcut(event, {
+        e: () => {
+          if (selected?.kind === "sql") {
+            onRowShortcut(selected, EDIT_KEYS);
+          } else {
+            onOpenEditor?.();
+          }
+        },
+        k: () => {
           if (selected) {
             onOpenActions(selected);
           }
-        }
-      );
+        },
+        y: () => onOpenHistory(),
+      });
     },
     [
       modeKeys,
       move,
       onDismissAlert,
       onOpenActions,
+      onOpenEditor,
       onOpenHistory,
       onOpenInputs,
       onRowShortcut,
@@ -200,7 +208,8 @@ const footerBase = (
       return { actionLabel: "Ask", hints: [] };
     }
     case "recent": {
-      return { actionLabel: "Ask again", hints: [] };
+      const actionLabel = selected.ask.origin === "sql" ? "Edit" : "Ask again";
+      return { actionLabel, hints: [] };
     }
     case "board":
     case "mini-app": {

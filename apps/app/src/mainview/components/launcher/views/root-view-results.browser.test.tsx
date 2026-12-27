@@ -17,7 +17,12 @@ vi.mock(import("motion/react"), async (importOriginal) => {
   return { ...actual, useReducedMotion: () => reduced.value };
 });
 
-const NO_ASK = { reopen: null, start: vi.fn(), startSql: vi.fn() };
+const NO_ASK = {
+  editSql: vi.fn(),
+  reopen: null,
+  start: vi.fn(),
+  startSql: vi.fn(),
+};
 
 const analytics = makeConnection({ id: "analytics", name: "analytics" });
 const scratch = makeConnection({
@@ -70,6 +75,7 @@ function Harness({
           openActivity: vi.fn(),
           openApp: vi.fn(),
           openBoard: vi.fn(),
+          openEditor: vi.fn(),
           openHistory: onOpenHistory,
           openImport: vi.fn(),
           openSettings: vi.fn(),

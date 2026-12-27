@@ -52,6 +52,7 @@ const PLACEHOLDER = "Search or ask…";
 export interface RootAskActions {
   start: (prompt: string, target: AskTarget) => void;
   startSql: (sql: string, target: AskTarget, title?: string) => void;
+  editSql: (sql: string, connectionId: string) => void;
   reopen: (() => void) | null;
   lastAnswerId?: string | null;
 }
@@ -75,6 +76,7 @@ export interface RootNavigation extends Omit<
   newSourceWidget: () => void;
   openActivity: () => void;
   openThemes: () => void;
+  openEditor: (connectionId: string) => void;
   openTable: (target: TableTarget) => void;
   buildApp: (prompt: string, connectionId: string | null) => void;
 }
@@ -238,6 +240,7 @@ export function RootView({
     () => ({
       discardDraft,
       dismissAlert,
+      editSql: ask.editSql,
       focusColumns,
       previewTable,
       recentsChanged: refresh,
@@ -245,6 +248,7 @@ export function RootView({
       startSql: ask.startSql,
     }),
     [
+      ask.editSql,
       ask.startSql,
       discardDraft,
       dismissAlert,
@@ -284,6 +288,7 @@ export function RootView({
     move,
     onDismissAlert: dismissAlert,
     onOpenActions: menus.openActions,
+    onOpenEditor: view.openEditor,
     onOpenHistory: navigate.openHistory,
     onOpenInputs: args.open,
     onRowShortcut: menus.runShortcut,

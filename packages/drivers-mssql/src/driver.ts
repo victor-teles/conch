@@ -51,15 +51,40 @@ function buildConfig(params: ConnectionParams, appName: string): MssqlConfig {
   };
 }
 
-function openPool(params: ConnectionParams, appName: string): ConnectionPool {
+function openPool(
+  params: ConnectionParams,
+  appName: string,
+  overrides: Partial<MssqlConfig> = {}
+): ConnectionPool {
   try {
-    const pool = new MssqlConnectionPool(buildConfig(params, appName));
+    const pool = new MssqlConnectionPool({
+      ...buildConfig(params, appName),
+      ...overrides,
+    });
     // An "error" event nobody listens to ends the process.
     pool.on("error", (error: Error) => {
       console.warn(`[${appName}] connection dropped: ${error.message}`);
     });
     return pool;
   } catch (error) {
+    throw mapMssqlError(error);
+  }
+}
+
+// One connection for a transaction the person controls, so a statement in it
+// may take as long as it needs.
+async function openSession(
+  params: ConnectionParams,
+  appName: string
+): Promise<ConnectionPool> {
+  const pool = openPool(params, appName, {
+    pool: { max: 1, min: 1 },
+    requestTimeout: 0,
+  });
+  try {
+    return await pool.connect();
+  } catch (error) {
+    await safeClose(pool);
     throw mapMssqlError(error);
   }
 }
@@ -104,6 +129,8 @@ export class MssqlDriver implements Driver {
       await safeClose(pool);
       throw mapMssqlError(error);
     }
-    return new MssqlPool(pool, params.database);
+    return new MssqlPool(pool, params.database, () =>
+      openSession(params, this.dbType)
+    );
   }
 }

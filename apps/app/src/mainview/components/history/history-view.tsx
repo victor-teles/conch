@@ -115,8 +115,8 @@ export function HistoryView({
     setTyped(true);
     select(null);
   };
-  const { askAgain: handleSubmit, target, language } = commands;
-  const actions = historyActions(target, language);
+  const { openSelected: handleSubmit, target } = commands;
+  const actions = historyActions(target, selected?.entry.ask);
   const { close: handleCloseMenu, run: handleRunAction } = menu;
   const { retry: handleRetry } = history;
 
@@ -159,7 +159,7 @@ export function HistoryView({
             rows={{
               now,
               onHover: select,
-              onRun: commands.askById,
+              onRun: commands.openById,
               selectedId: selected?.id ?? null,
             }}
             view={{
@@ -186,7 +186,7 @@ export function HistoryView({
         </AnimatePresence>
       </div>
       <HistoryFooter
-        hasSelection={selected !== null}
+        selected={selected?.entry.ask ?? null}
         status={commands.status}
         target={target}
       />

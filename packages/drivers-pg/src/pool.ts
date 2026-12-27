@@ -14,6 +14,9 @@ import type {
   RowWrite,
   RowWriteOptions,
   SchemaInfo,
+  SqlTransaction,
+  SqlTransactions,
+  StatementOutcome,
 } from "@conch/core";
 import type {
   FieldDef,
@@ -27,6 +30,7 @@ import {
   applyRowWrites,
   DbError,
   guardDestructive,
+  OpenTransactions,
   parsePostgres,
   rowsBySchema,
   schemaNames,
@@ -57,10 +61,12 @@ const NOOP = (): void => {
   // intentionally empty: swallows pool/transaction cleanup errors
 };
 
-export class PostgresPool implements Pool, GuardedWrite {
+export class PostgresPool implements Pool, GuardedWrite, SqlTransactions {
+  readonly transactional = true;
   readonly dialect: DialectType = "postgresql";
   readonly supportsExplain = true;
   readonly #pool: PgPoolType;
+  readonly #transactions = new OpenTransactions();
 
   constructor(pool: PgPoolType) {
     this.#pool = pool;
@@ -211,6 +217,50 @@ export class PostgresPool implements Pool, GuardedWrite {
     );
   }
 
+  async beginTransaction(schema: string | null): Promise<SqlTransaction> {
+    if (schema) {
+      validateSchemaName(schema);
+    }
+    try {
+      const client = await this.#pool.connect();
+      return await this.#startTransaction(client, schema);
+    } catch (error) {
+      throw mapPgError(error);
+    }
+  }
+
+  async #startTransaction(
+    client: PoolClient,
+    schema: string | null
+  ): Promise<SqlTransaction> {
+    try {
+      await client.query("BEGIN");
+      if (schema) {
+        await client.query(`SET LOCAL search_path TO "${schema}"`);
+      }
+      const { rows } = await client.query<{ pid: number }>(
+        "SELECT pg_backend_pid() AS pid"
+      );
+      return this.#transactions.start({
+        commit: () => client.query("COMMIT"),
+        interrupt: () =>
+          this.#pool.query("SELECT pg_cancel_backend($1)", [rows[0]?.pid]),
+        keep: () => client.query("RELEASE SAVEPOINT conch_statement"),
+        mapError: mapPgError,
+        mark: () => client.query("SAVEPOINT conch_statement"),
+        query: (sql, maxRows) => queryStatement(client, sql, maxRows),
+        // Closed, not handed back: whatever the session set stays out of
+        // the pool.
+        release: () => client.release(true),
+        rollback: () => client.query("ROLLBACK"),
+        undo: () => client.query("ROLLBACK TO SAVEPOINT conch_statement"),
+      });
+    } catch (error) {
+      client.release(true);
+      throw error;
+    }
+  }
+
   async #inWriteTransaction<T>(
     { schema, signal }: RowWriteOptions,
     work: (client: PoolClient) => Promise<T>
@@ -313,6 +363,7 @@ export class PostgresPool implements Pool, GuardedWrite {
   }
 
   async close(): Promise<void> {
+    await this.#transactions.rollbackAll();
     try {
       await this.#pool.end();
     } catch {
@@ -351,6 +402,31 @@ async function runSingle(
     throw multipleResults();
   }
   return result as QueryArrayResult;
+}
+
+const ROW_COMMANDS = new Set(["DELETE", "INSERT", "MERGE", "UPDATE"]);
+
+async function queryStatement(
+  client: PoolClient,
+  sql: string,
+  maxRows: number
+): Promise<StatementOutcome> {
+  const { command, fields, rowCount, rows } = await runSingle(
+    client,
+    toArrayQuery(sql)
+  );
+  const shown = rows.slice(0, maxRows).map(jsonifyRow);
+  return {
+    affectedRows: ROW_COMMANDS.has(command) ? rowCount : null,
+    result: {
+      columns: fields.map(toColumnInfo),
+      executionTimeMs: 0,
+      isTruncated: rows.length > maxRows,
+      resultType: "tabular",
+      rowCount: shown.length,
+      rows: shown,
+    },
+  };
 }
 
 async function writeRows(

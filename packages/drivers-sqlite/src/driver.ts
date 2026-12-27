@@ -12,9 +12,11 @@ import { existsSync } from "node:fs";
 
 import { mapSqliteError, SqlitePool } from "./pool.ts";
 
+const MEMORY = ":memory:";
+
 export function resolvePath(params: ConnectionParams): string {
   const path = params.database?.trim();
-  return path && path.length > 0 ? path : ":memory:";
+  return path && path.length > 0 ? path : MEMORY;
 }
 
 function openDatabase(params: ConnectionParams): BunDatabase {
@@ -22,7 +24,7 @@ function openDatabase(params: ConnectionParams): BunDatabase {
   try {
     return new Database(path, { readwrite: true });
   } catch (error) {
-    throw path === ":memory:" || existsSync(path)
+    throw path === MEMORY || existsSync(path)
       ? mapSqliteError(error)
       : new DbError("FILE_NOT_FOUND", `There is no database file at ${path}.`);
   }
@@ -72,6 +74,12 @@ export class SqliteDriver implements Driver {
       safeClose(db);
       throw error;
     }
-    return await Promise.resolve(new SqlitePool(db, this.dbType));
+    return await Promise.resolve(
+      new SqlitePool(
+        db,
+        this.dbType,
+        resolvePath(params) === MEMORY ? null : () => openDatabase(params)
+      )
+    );
   }
 }

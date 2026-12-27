@@ -28,6 +28,7 @@ export type LauncherView =
   | { kind: "ask" }
   | { kind: "history"; query?: string }
   | { kind: "table-rows"; target: TableTarget }
+  | { kind: "sql-editor"; connectionId: string; sql: string }
   | { kind: "lookup"; value: LookupValue; connectionId: string }
   | { kind: "connection-edit"; connectionId: string | null }
   | { kind: "widget-run"; widgetId: string; values: ParamValues }

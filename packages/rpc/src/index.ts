@@ -60,7 +60,12 @@ export type {
   LookupEventMessage,
   LookupHit,
 } from "./lookup.ts";
-export { MAX_RAW_SQL, RunSqlParams, SqlRunSource } from "./sql-run.ts";
+export {
+  MAX_RAW_SQL,
+  RunSqlParams,
+  sqlPrompt,
+  SqlRunSource,
+} from "./sql-run.ts";
 export type { SchemaPeek } from "./sql-run.ts";
 export {
   DEFAULT_CLIPBOARD_LOOKUPS,
@@ -290,6 +295,17 @@ export {
   TableTarget,
 } from "./table-edit.ts";
 export type { TableColumn, TableEditing, TablePage } from "./table-edit.ts";
+export {
+  EditorConnectionRequest,
+  EditorStatementRequest,
+  MAX_EDITOR_SQL,
+  RunEditorStatementRequest,
+} from "./sql-editor.ts";
+export type {
+  EditorOutcome,
+  EditorTransaction,
+  EditorTransactionMessage,
+} from "./sql-editor.ts";
 export { exactText } from "./exact-text.ts";
 export {
   SAMPLE_CONNECTION_ID,

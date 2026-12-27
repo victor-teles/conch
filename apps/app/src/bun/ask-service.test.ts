@@ -439,7 +439,9 @@ describe("raw SQL runs", () => {
       "card",
       "done",
     ]);
-    expect(rememberAsk).not.toHaveBeenCalled();
+    expect(rememberAsk).toHaveBeenCalledWith(
+      expect.objectContaining({ origin: "sql", prompt: "select 42 as n" })
+    );
     expect(appendHistory).toHaveBeenCalledWith(
       expect.objectContaining({ sql: "select 42 as n", success: true })
     );

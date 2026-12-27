@@ -17,6 +17,7 @@ const handlers = () => ({
   newBoard: vi.fn(),
   newSourceWidget: vi.fn(),
   openActivity: vi.fn(),
+  openEditor: vi.fn(),
   openHistory: vi.fn(),
   openImport: vi.fn(),
   openSettings: vi.fn(),
@@ -85,6 +86,7 @@ describe("rootCommands", () => {
       "new-app",
       "new-source-widget",
       "run-sql",
+      "sql-editor",
       "browse-tables",
       "switch-connection",
       "history",
@@ -144,8 +146,8 @@ describe("the setup command", () => {
 
 describe("filterCommands", () => {
   it("returns every command for an empty or blank query", () => {
-    expect(filterCommands(commands(), "")).toHaveLength(17);
-    expect(filterCommands(commands(), "   ")).toHaveLength(17);
+    expect(filterCommands(commands(), "")).toHaveLength(18);
+    expect(filterCommands(commands(), "   ")).toHaveLength(18);
   });
 
   it("matches titles fuzzily", () => {

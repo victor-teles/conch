@@ -13,7 +13,12 @@ import { swapsSettled } from "@/test/wait";
 import { resetFirstRunReveal } from "./first-run-note";
 import { RootView } from "./root-view";
 
-const NO_ASK = { reopen: null, start: vi.fn(), startSql: vi.fn() };
+const NO_ASK = {
+  editSql: vi.fn(),
+  reopen: null,
+  start: vi.fn(),
+  startSql: vi.fn(),
+};
 
 const reduced = vi.hoisted(() => ({ value: false }));
 
@@ -57,6 +62,7 @@ function Harness({
         openActivity: vi.fn(),
         openApp: vi.fn(),
         openBoard: vi.fn(),
+        openEditor: vi.fn(),
         openHistory: onOpenHistory,
         openImport: vi.fn(),
         openSettings: onOpenSettings,

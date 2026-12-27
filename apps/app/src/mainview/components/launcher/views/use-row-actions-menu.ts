@@ -22,6 +22,7 @@ export interface RowActionHandlers {
   runItem: (item: RootItem) => void;
   previewTable: (item: TableRootItem) => void;
   startSql: (sql: string, target: AskTarget, title?: string) => void;
+  editSql: (sql: string, connectionId: string) => void;
   dismissAlert: (alert: RootAlert) => void;
   discardDraft: () => void;
   focusColumns: (() => void) | null;
@@ -167,6 +168,14 @@ export const useRowActionsMenu = ({
               recentTarget(target.ask),
               target.ask.spec.title
             );
+          }
+          break;
+        }
+        case "edit-sql": {
+          if (target.kind === "sql") {
+            handlers.editSql(target.sql, target.connection.id);
+          } else if (target.kind === "recent") {
+            handlers.editSql(target.ask.sql, target.ask.connectionId);
           }
           break;
         }

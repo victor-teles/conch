@@ -10,7 +10,7 @@ import { useWritePermission } from "./use-write-permission";
 
 const DESCRIPTIONS: Record<WriteTargetKind, string> = {
   connection:
-    "Row edits and saved actions can change data here. Every write asks you first.",
+    "The SQL editor, row edits and saved actions can change data here. Nothing is saved before you confirm it.",
   http: "Saved actions can change data here. Every write asks you first.",
   mcp: "Saved actions can change data here. Every write asks you first.",
 };

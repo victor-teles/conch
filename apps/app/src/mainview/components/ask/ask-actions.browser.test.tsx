@@ -31,13 +31,15 @@ const answered = askStateAfter(REVENUE);
 interface HarnessProps {
   state: AskState;
   onAddToBoard: (widgetId: string) => void;
+  onEditSql: (sql: string, connectionId: string) => void;
 }
 
-function Harness({ state, onAddToBoard }: HarnessProps) {
+function Harness({ state, onAddToBoard, onEditSql }: HarnessProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   return (
     <div data-testid="ask-harness" style={{ width: 760 }}>
       <AskView
+        onEditSql={onEditSql}
         inputRef={inputRef}
         onAddToBoard={onAddToBoard}
         onOpenSettings={vi.fn()}
@@ -72,12 +74,15 @@ const setup = async (
   const store = mockLauncherIpc({ connections: [analytics], handlers: ipc });
   store.active = { connectionId: "analytics", database: null };
   const onAddToBoard = vi.fn();
-  renderWithConnections(<Harness onAddToBoard={onAddToBoard} state={state} />);
+  const onEditSql = vi.fn();
+  renderWithConnections(
+    <Harness onAddToBoard={onAddToBoard} onEditSql={onEditSql} state={state} />
+  );
   const screen = page.getByTestId("ask-harness");
   const input = screen.getByRole("textbox", { name: "Ask a question" });
   await expect.element(input).toBeVisible();
   await input.click();
-  return { input, ipc, onAddToBoard, screen };
+  return { input, ipc, onAddToBoard, onEditSql, screen };
 };
 
 const openMenu = async (screen: ReturnType<typeof page.getByTestId>) => {
@@ -125,13 +130,25 @@ describe("ask view actions", () => {
       await expect.element(input).toHaveFocus();
     });
 
+    it("opens the answer's SQL in the editor", async () => {
+      const { onEditSql, screen } = await setup();
+      await userEvent.keyboard("{Shift>}{Meta>}e{/Meta}{/Shift}");
+      expect(onEditSql).toHaveBeenCalledExactlyOnceWith(
+        expect.stringContaining("select date_trunc"),
+        "analytics"
+      );
+      await runItem(screen, "Open in SQL Editor");
+      expect(onEditSql).toHaveBeenCalledTimes(2);
+    });
+
     it("toggles from the card's actions button", async () => {
       const { screen } = await setup();
       const button = screen.getByRole("button", { name: "Actions" });
       await button.click();
       await expect.element(screen.getByRole("menu")).toBeVisible();
       await expect.element(button).toHaveAttribute("aria-expanded", "true");
-      await button.click();
+      // The open menu can cover its button in a panel this short.
+      (button.element() as HTMLButtonElement).click();
       await expect.poll(() => screen.getByRole("menu").query()).toBeNull();
     });
 
@@ -234,7 +251,7 @@ describe("ask view actions", () => {
       expect(menu.element()).toMatchSnapshot();
     });
 
-    it("only offers Copy SQL after an error", async () => {
+    it("offers only what the SQL allows after an error", async () => {
       const { screen } = await setup(askStateAfter(REFUSED));
       const menu = await openMenu(screen);
       const enabled = menu
@@ -242,7 +259,10 @@ describe("ask view actions", () => {
         .elements()
         .filter((item) => item.getAttribute("aria-disabled") !== "true")
         .map((item) => item.textContent);
-      expect(enabled).toStrictEqual([expect.stringContaining("Copy SQL")]);
+      expect(enabled).toStrictEqual([
+        expect.stringContaining("Copy SQL"),
+        expect.stringContaining("Open in SQL Editor"),
+      ]);
       expect(menu.element()).toMatchSnapshot();
     });
   });

@@ -14,6 +14,9 @@ import type {
   RowWrite,
   RowWriteOptions,
   SchemaInfo,
+  SqlTransaction,
+  SqlTransactions,
+  StatementOutcome,
 } from "@conch/core";
 import type {
   DuckDBConnection,
@@ -23,8 +26,10 @@ import type {
 
 import {
   applyRowWrites,
+  changesRows,
   DbError,
   guardDestructive,
+  OpenTransactions,
   parseDuckdb,
   rowsBySchema,
   schemaNames,
@@ -42,7 +47,9 @@ import { assertReadsOwnTables } from "./read-only-sources.ts";
 
 type ReaderLike = Awaited<ReturnType<DuckDBConnection["runAndReadAll"]>>;
 
-export class DuckdbPool implements Pool, GuardedWrite {
+export class DuckdbPool implements Pool, GuardedWrite, SqlTransactions {
+  readonly transactional = true;
+  readonly #transactions = new OpenTransactions();
   readonly dialect: DialectType = "duckdb";
   readonly supportsExplain = true;
   #instance: DuckDBInstance | null;
@@ -197,6 +204,40 @@ export class DuckdbPool implements Pool, GuardedWrite {
     );
   }
 
+  async beginTransaction(schema: string | null): Promise<SqlTransaction> {
+    if (schema) {
+      validateSchemaName(schema);
+    }
+    const conn = await this.#connect();
+    try {
+      if (schema) {
+        await conn.run(`SET search_path = '${schema}'`);
+      }
+      await conn.run("BEGIN TRANSACTION");
+    } catch (error) {
+      tryDisconnect(conn);
+      throw mapDuckdbError(error);
+    }
+    return this.#transactions.start({
+      commit: () => conn.run("COMMIT"),
+      interrupt: async () => {
+        await Promise.resolve();
+        conn.interrupt();
+      },
+      // DuckDB has no savepoints. A statement that fails while it runs aborts
+      // the transaction, and then even this probe fails.
+      keep: () => conn.run("SELECT 1"),
+      mapError: mapDuckdbError,
+      mark: async () => {
+        await Promise.resolve();
+      },
+      query: (sql, maxRows) => queryStatement(conn, sql, maxRows),
+      release: () => tryDisconnect(conn),
+      rollback: () => conn.run("ROLLBACK"),
+      undo: () => conn.run("SELECT 1"),
+    });
+  }
+
   async #inWriteTransaction<T>(
     { schema, signal }: RowWriteOptions,
     work: (conn: DuckDBConnection) => Promise<T>
@@ -287,9 +328,9 @@ export class DuckdbPool implements Pool, GuardedWrite {
     }
   }
 
-  close(): Promise<void> {
+  async close(): Promise<void> {
     this.#instance = null;
-    return Promise.resolve();
+    await this.#transactions.rollbackAll();
   }
 
   #connect(): Promise<DuckDBConnection> {
@@ -315,6 +356,28 @@ function changedRows(reader: ReaderLike): number {
   return reader.returnType === ResultReturnType.QUERY_RESULT
     ? reader.getRowsJson().length
     : reader.rowsChanged;
+}
+
+async function queryStatement(
+  conn: DuckDBConnection,
+  sql: string,
+  maxRows: number
+): Promise<StatementOutcome> {
+  const reader = await runStatement(conn, sql);
+  const hasRows = reader.returnType === ResultReturnType.QUERY_RESULT;
+  const rows = hasRows ? (reader.getRowsJson() as unknown[][]) : [];
+  const shown = rows.slice(0, maxRows);
+  return {
+    affectedRows: changesRows(sql, "duckdb") ? changedRows(reader) : null,
+    result: {
+      columns: hasRows ? readerColumns(reader) : [],
+      executionTimeMs: 0,
+      isTruncated: rows.length > maxRows,
+      resultType: "tabular",
+      rowCount: shown.length,
+      rows: shown,
+    },
+  };
 }
 
 function tryDisconnect(conn: DuckDBConnection): void {

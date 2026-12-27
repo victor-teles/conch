@@ -142,6 +142,7 @@ import { createSchemaCache } from "./schema-cache.ts";
 import { createSchemaPeek } from "./schema-peek.ts";
 import { createSourceRunner } from "./source-runner.ts";
 import { createSourceSettingsService } from "./source-settings-service.ts";
+import { createSqlEditorService } from "./sql-editor-service.ts";
 import { createThemeService } from "./theme-service.ts";
 import { createUpdateService } from "./updater.ts";
 import { createValueHintCache } from "./value-hints.ts";
@@ -433,26 +434,39 @@ export function createAppRpcs(host: AppHost) {
     runCache,
     sha256: (text) => createHash("sha256").update(text).digest("hex"),
   });
+  const runAudited = createAuditedRunner({
+    audit: actionAudit,
+    executor: actionExecutor,
+    newId: () => crypto.randomUUID(),
+    now: () => new Date(),
+  });
+  const openDefaultPool = async (connection: DatabaseConnection) => {
+    const pool = await ensurePool(pools, connection);
+    return { database: await resolveSchemaName(pool, null, connection), pool };
+  };
   const rowEdits = createRowEditService({
     findConnection,
     loadSchema: (connectionId, database) => schemas.get(connectionId, database),
     newId: () => crypto.randomUUID(),
     newToken: newActionToken,
     now: () => new Date(),
-    openPool: async (connection) => {
-      const pool = await ensurePool(pools, connection);
-      return {
-        database: await resolveSchemaName(pool, null, connection),
-        pool,
-      };
-    },
+    openPool: openDefaultPool,
     permissions: writePermissions,
-    runAudited: createAuditedRunner({
-      audit: actionAudit,
-      executor: actionExecutor,
-      newId: () => crypto.randomUUID(),
-      now: () => new Date(),
-    }),
+    runAudited,
+  });
+  const sqlEditor = createSqlEditorService({
+    clearTimer: clearTimeout,
+    findConnection,
+    newId: () => crypto.randomUUID(),
+    newToken: newActionToken,
+    now: () => new Date(),
+    openPool: openDefaultPool,
+    permissions: writePermissions,
+    remember: widgets.rememberAsk,
+    runAudited,
+    schemaChanged: (connectionId) => schemas.invalidate(connectionId),
+    send: (message) => launcherRpc?.send.editorTransactionChanged(message),
+    setTimer: setTimeout,
   });
   const miniAppStore = defaultMiniAppStore();
   const experimentalPriorUse = () =>
@@ -796,6 +810,7 @@ export function createAppRpcs(host: AppHost) {
     clearMcpAudit: () => mcp.clearAudit(),
     clearRecentAsks: () => widgets.clearRecentAsks(),
     connectToDatabase: async ({ connectionId, params }) => {
+      await sqlEditor.connectionClosing(connectionId);
       schemas.invalidate(connectionId);
       await pools.connect(connectionId, await parseConnectionOptions(params));
       watches.connectionUsed(connectionId);
@@ -832,6 +847,7 @@ export function createAppRpcs(host: AppHost) {
     },
     disconnectFromDatabase: async ({ connectionId }) => {
       watches.pauseConnection(connectionId);
+      await sqlEditor.connectionClosing(connectionId);
       schemas.invalidate(connectionId);
       await pools.disconnect(connectionId);
     },
@@ -986,6 +1002,7 @@ export function createAppRpcs(host: AppHost) {
   // Actions, and the run cache they read rows from, belong to the launcher
   // window only; board windows render the same data but can't act on it.
   const launcherOnly: Pick<RequestHandlers, LauncherOnlyMethod> = {
+    cancelEditorRun: ({ runId }) => sqlEditor.cancelRun(runId),
     deleteAction: ({ actionId }) => actions.deleteAction(actionId),
     deleteMiniApp: async ({ appId }) => {
       await miniApps.deleteMiniApp(appId);
@@ -995,17 +1012,22 @@ export function createAppRpcs(host: AppHost) {
     discardActionToken: ({ token }) => {
       actions.discardToken(token);
       rowEdits.discardToken(token);
+      sqlEditor.discardToken(token);
     },
     duplicateMiniApp: ({ appId }) => miniApps.duplicateMiniApp(appId),
     executeAction: async (request) => {
       if (rowEdits.owns(request.token)) {
         return rowEdits.execute(request.token);
       }
+      if (sqlEditor.owns(request.token)) {
+        return sqlEditor.execute(request.token);
+      }
       const outcome = await actions.executeAction(request);
       await miniApps.afterExecute(String(request.token), outcome);
       return outcome;
     },
     exportTheme: ({ themeId }) => themes.exportTheme(themeId),
+    getEditorTransaction: (request) => sqlEditor.getTransaction(request),
     getLoginItem: () => loginItem.status(),
     importTheme: () => themes.importTheme(),
     listActionActivity: (request) => actions.listActivity(request),
@@ -1022,10 +1044,16 @@ export function createAppRpcs(host: AppHost) {
     pickSshIdentityFile: () =>
       pickOneFile("*", path.join(Utils.paths.home, ".ssh")),
     prepareAction: (request) => actions.prepareAction(request),
+    prepareEditorCommit: (request) => sqlEditor.prepareCommit(request),
+    prepareEditorStatement: (request) => sqlEditor.prepareStatement(request),
     prepareMiniAppAction: (request) => miniApps.prepareAction(request),
     prepareRowChanges: (request) => rowEdits.prepare(request),
     proposeAction: (request) => actions.proposeAction(request),
     reviewAction: (request) => actions.reviewAction(request),
+    runEditorStatement: (request) => {
+      watches.connectionUsed(request.connectionId);
+      return sqlEditor.run(request);
+    },
     saveAction: (request) => actions.saveAction(request),
     saveTheme: ({ theme }) => themes.saveTheme(theme),
     setLauncherHotkey: ({ accelerator }) => hotkeySetting.set(accelerator),

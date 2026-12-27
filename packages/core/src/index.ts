@@ -33,6 +33,25 @@ export {
   assertOneRowWritten,
   assertRowUnchanged,
 } from "./row-writes.ts";
+export {
+  createSqlTransaction,
+  OpenTransactions,
+  supportsTransactions,
+  TRANSACTION_ENDED,
+  TRANSACTION_LOST,
+} from "./sql-transaction.ts";
+export type {
+  SqlTransaction,
+  SqlTransactions,
+  StatementOutcome,
+  TransactionPort,
+} from "./sql-transaction.ts";
+export {
+  changesRows,
+  splitSqlStatements,
+  statementVerb,
+  statementWords,
+} from "./sql-statements.ts";
 export { relationsOf } from "./relations.ts";
 export type { Relation } from "./relations.ts";
 export { rowsBySchema, schemaNames } from "./schema-rows.ts";

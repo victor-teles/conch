@@ -1,4 +1,4 @@
-import { HistoryIcon } from "lucide-react";
+import { HistoryIcon, SquareTerminalIcon } from "lucide-react";
 import { motion } from "motion/react";
 
 import { LauncherRow } from "@/components/launcher/launcher-row";
@@ -124,6 +124,7 @@ export function HistoryRow({
   const { index, count, intro, leaving } = rowMotion;
   const staggered = intro && !reduced;
   const delay = leaving ? staggerDelay(count - 1 - index) : staggerDelay(index);
+  const RowIcon = ask.origin === "sql" ? SquareTerminalIcon : HistoryIcon;
   const when = askedWhen(ask.askedAt, context.now);
   const { onHover: handleHover, onRun: handleRun } = context;
 
@@ -148,7 +149,7 @@ export function HistoryRow({
         size="tall"
       >
         <span className="relative grid size-6 place-items-center rounded-[7px] bg-row-hover text-panel-muted">
-          <HistoryIcon aria-hidden className="size-3.5" />
+          <RowIcon aria-hidden className="size-3.5" />
         </span>
         <span className="relative flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="flex min-w-0 items-baseline gap-2">

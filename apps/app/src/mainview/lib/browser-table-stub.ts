@@ -1,4 +1,4 @@
-import type { ColumnDetail } from "@conch/core/client";
+import type { ColumnDetail, TabularResult } from "@conch/core/client";
 import type {
   ActionOutcome,
   ActionPreview,
@@ -249,6 +249,25 @@ export const createTableEmulator = (deps: TableStubDeps) => {
         limits: { maxAffectedRows: changes.length },
         target: { kind: "sql", ...deps.connectionName(connectionId) },
         token,
+      };
+    },
+
+    preview: (name: string, limit: number): TabularResult | null => {
+      if (!relationsOf(DEMO_SCHEMA).some(({ table }) => table.name === name)) {
+        return null;
+      }
+      const { columns, rows } = tableFor(name);
+      const shown = rows.slice(0, limit);
+      return {
+        columns: columns.map((column) => ({
+          name: column.name,
+          typeName: column.dataType,
+        })),
+        executionTimeMs: 8,
+        isTruncated: rows.length > limit,
+        resultType: "tabular",
+        rowCount: shown.length,
+        rows: shown,
       };
     },
   };

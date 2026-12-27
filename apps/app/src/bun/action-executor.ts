@@ -43,6 +43,9 @@ export type ResolvedCall =
       database: string | null;
       writes: RowWrite[];
     }
+  // Work the SQL editor holds itself, such as the commit of an open
+  // transaction. It brings its own time limit.
+  | { kind: "task"; run(): Promise<ActionSuccess> }
   | {
       kind: "mcp";
       serverId: string;
@@ -56,6 +59,11 @@ export type ResolvedCall =
       url: string;
       body: unknown;
     };
+
+export type ActionSuccess = Omit<
+  Extract<ActionOutcome, { ok: true }>,
+  "durationMs"
+>;
 
 type SqlWriteCall = Extract<ResolvedCall, { kind: "rows" | "sql" }>;
 
@@ -140,8 +148,6 @@ const toolError = (raw: unknown): string | null => {
   return clip(text?.trim() || "The tool reported an error.", MAX_ERROR_CHARS);
 };
 
-type Success = Omit<Extract<ActionOutcome, { ok: true }>, "durationMs">;
-
 export const createActionExecutor = (deps: ActionExecutorDeps) => {
   const openWritable = async (call: SqlWriteCall): Promise<WritablePool> => {
     const connection = await deps.findConnection(call.connectionId);
@@ -158,7 +164,7 @@ export const createActionExecutor = (deps: ActionExecutorDeps) => {
   const runWrite = async (
     call: SqlWriteCall,
     signal: AbortSignal
-  ): Promise<Success> => {
+  ): Promise<ActionSuccess> => {
     const { pool, schema } = await openWritable(call);
     const options = {
       schema,
@@ -181,7 +187,7 @@ export const createActionExecutor = (deps: ActionExecutorDeps) => {
   const runMcp = async (
     call: Extract<ResolvedCall, { kind: "mcp" }>,
     signal: AbortSignal
-  ): Promise<Success> => {
+  ): Promise<ActionSuccess> => {
     const raw = await deps.callTool(
       call.serverId,
       call.tool,
@@ -202,7 +208,7 @@ export const createActionExecutor = (deps: ActionExecutorDeps) => {
   const runHttp = async (
     call: Extract<ResolvedCall, { kind: "http" }>,
     signal: AbortSignal
-  ): Promise<Success> => {
+  ): Promise<ActionSuccess> => {
     const endpoint = await deps.httpEndpoint(call.endpointId);
     if (!endpoint) {
       throw missing("This action's endpoint");
@@ -223,7 +229,7 @@ export const createActionExecutor = (deps: ActionExecutorDeps) => {
   const dispatch = async (
     call: ResolvedCall,
     signal: AbortSignal
-  ): Promise<Success> => {
+  ): Promise<ActionSuccess> => {
     switch (call.kind) {
       case "open-url": {
         await deps.openUrl(call.url);
@@ -232,6 +238,9 @@ export const createActionExecutor = (deps: ActionExecutorDeps) => {
       case "rows":
       case "sql": {
         return await runWrite(call, signal);
+      }
+      case "task": {
+        return await call.run();
       }
       case "mcp": {
         return await runMcp(call, signal);

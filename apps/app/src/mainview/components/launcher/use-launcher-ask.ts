@@ -42,15 +42,22 @@ export const useLauncherAsk = (push: (view: LauncherView) => void) => {
     push(ASK);
   }, [push, restore]);
 
+  const editSql = useCallback(
+    (sql: string, connectionId: string) =>
+      push({ connectionId, kind: "sql-editor", sql }),
+    [push]
+  );
+
   const lastAnswerId = hasAnswer ? session.state.chainId : null;
   const rootAsk = useMemo(
     () => ({
+      editSql,
       lastAnswerId,
       reopen: hasAnswer ? reopen : null,
       start: startAndShow,
       startSql: runSqlAndShow,
     }),
-    [hasAnswer, lastAnswerId, reopen, runSqlAndShow, startAndShow]
+    [editSql, hasAnswer, lastAnswerId, reopen, runSqlAndShow, startAndShow]
   );
 
   return { openMatch, rootAsk, session };

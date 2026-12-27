@@ -14,6 +14,9 @@ import type {
   RowWrite,
   RowWriteOptions,
   SchemaInfo,
+  SqlTransaction,
+  SqlTransactions,
+  StatementOutcome,
 } from "@conch/core";
 import type {
   FieldPacket,
@@ -26,6 +29,7 @@ import type {
 import {
   applyRowWrites,
   DbError,
+  OpenTransactions,
   parseMysql,
   tooManyRows,
   validateSchemaName,
@@ -72,11 +76,22 @@ function typeNameForCode(code: number | undefined): string {
   return TYPE_NAMES[code] ?? `TYPE_${code}`;
 }
 
-export class MysqlPool implements Pool, GuardedWrite {
+// Any other failure that ends a transaction follows a statement that commits
+// before it runs, like CREATE TABLE inside a procedure.
+const ROLLED_BACK_BY_SERVER = new Set([
+  "ECONNRESET",
+  "ER_LOCK_DEADLOCK",
+  "ER_QUERY_INTERRUPTED",
+  "PROTOCOL_CONNECTION_LOST",
+]);
+
+export class MysqlPool implements Pool, GuardedWrite, SqlTransactions {
+  readonly transactional = true;
   readonly dialect: DialectType = "mysql";
   readonly supportsExplain = true;
   readonly #pool: MysqlPoolType;
   readonly #defaultDatabase: string;
+  readonly #transactions = new OpenTransactions();
 
   constructor(pool: MysqlPoolType, defaultDatabase: string) {
     this.#pool = pool;
@@ -228,6 +243,48 @@ export class MysqlPool implements Pool, GuardedWrite {
     );
   }
 
+  async beginTransaction(schema: string | null): Promise<SqlTransaction> {
+    if (schema) {
+      validateSchemaName(schema);
+    }
+    try {
+      const conn = await this.#pool.getConnection();
+      return await this.#startTransaction(conn, schema);
+    } catch (error) {
+      throw mapMysqlError(error);
+    }
+  }
+
+  async #startTransaction(
+    conn: PoolConnection,
+    schema: string | null
+  ): Promise<SqlTransaction> {
+    try {
+      if (schema) {
+        await conn.query(`USE \`${schema}\``);
+      }
+      await conn.query("START TRANSACTION");
+      return this.#transactions.start({
+        commit: () => conn.query("COMMIT"),
+        committedBy: (error) =>
+          !ROLLED_BACK_BY_SERVER.has(mapMysqlError(error).code),
+        interrupt: () => this.#pool.query(`KILL QUERY ${conn.threadId}`),
+        keep: () => conn.query("RELEASE SAVEPOINT conch_statement"),
+        mapError: mapMysqlError,
+        mark: () => conn.query("SAVEPOINT conch_statement"),
+        query: (sql, maxRows) => queryStatement(conn, sql, maxRows),
+        // Closed, not handed back: whatever the session set stays out of
+        // the pool.
+        release: () => conn.destroy(),
+        rollback: () => conn.query("ROLLBACK"),
+        undo: () => conn.query("ROLLBACK TO SAVEPOINT conch_statement"),
+      });
+    } catch (error) {
+      conn.destroy();
+      throw error;
+    }
+  }
+
   async #inWriteTransaction<T>(
     { schema, signal }: RowWriteOptions,
     work: (conn: PoolConnection) => Promise<T>
@@ -329,6 +386,7 @@ export class MysqlPool implements Pool, GuardedWrite {
   }
 
   async close(): Promise<void> {
+    await this.#transactions.rollbackAll();
     try {
       await this.#pool.end();
     } catch {
@@ -382,6 +440,44 @@ function runStatement(
     return conn.query<RowDataPacket[]>({ rowsAsArray: true, sql });
   }
   return conn.execute<RowDataPacket[]>({ rowsAsArray: true, sql }, params);
+}
+
+// A stored procedure answers with a list of results; the first one is shown.
+const firstResult = (
+  rows: unknown,
+  fields: unknown
+): { rows: unknown; fields: FieldPacket[] } => {
+  const isList = Array.isArray(fields) && Array.isArray(fields[0]);
+  return isList
+    ? {
+        fields: fields[0] as FieldPacket[],
+        rows: Array.isArray(rows) ? rows[0] : [],
+      }
+    : { fields: (fields as FieldPacket[] | undefined) ?? [], rows };
+};
+
+async function queryStatement(
+  conn: PoolConnection,
+  sql: string,
+  maxRows: number
+): Promise<StatementOutcome> {
+  const [rawRows, rawFields] = await runStatement(conn, sql);
+  const { fields, rows } = firstResult(rawRows, rawFields);
+  const list = Array.isArray(rows) ? (rows as unknown[][]) : [];
+  const shown = list.slice(0, maxRows).map(jsonifyRow);
+  return {
+    affectedRows: Array.isArray(rows)
+      ? null
+      : (rows as ResultSetHeader).affectedRows,
+    result: {
+      columns: fields.map(toColumnInfo),
+      executionTimeMs: 0,
+      isTruncated: list.length > maxRows,
+      resultType: "tabular",
+      rowCount: shown.length,
+      rows: shown,
+    },
+  };
 }
 
 async function writeRows(

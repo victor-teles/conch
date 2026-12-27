@@ -48,7 +48,7 @@ import type { SourceEditTarget } from "./use-launcher-stack";
 
 import { ConnectionsProvider } from "./connections/connections-provider";
 import { LauncherSurface } from "./launcher-surface";
-import { mayLeave } from "./leave-guard";
+import { isLeaveGuarded, mayLeave } from "./leave-guard";
 import { stagedLinkOf } from "./links/staged-link";
 import { fittedPanelHeight, panelMaxHeightOf } from "./panel-height";
 import { renderView } from "./render-launcher-view";
@@ -111,7 +111,7 @@ function LauncherStackView() {
     onShown: (hiddenForMs, shown) => {
       setClipboardOffer(shown.clipboard ?? null);
       setWindowRoom(shown.maxHeight ?? null);
-      if (hiddenForMs > RESET_AFTER_HIDDEN_MS && mayLeave()) {
+      if (hiddenForMs > RESET_AFTER_HIDDEN_MS && !isLeaveGuarded()) {
         stack.reset();
         setQuery("");
         setStagedLink(null);
@@ -127,6 +127,7 @@ function LauncherStackView() {
 
   const { push, pop: handleBack, returnTo } = stack;
   const { openMatch, rootAsk, session } = useLauncherAsk(push);
+  const { editSql: handleEditSql } = rootAsk;
   const {
     openRows: handleOpenRows,
     root: rootLookup,
@@ -297,6 +298,8 @@ function LauncherStackView() {
       openActivity: () => push(ACTIVITY),
       openApp: handleOpenApp,
       openBoard: handleOpenBoard,
+      openEditor: (connectionId: string) =>
+        push({ connectionId, kind: "sql-editor", sql: "" }),
       openHistory: (search?: string) =>
         push(search ? { kind: "history", query: search } : HISTORY),
       openImport: () => push(IMPORT),
@@ -405,6 +408,7 @@ function LauncherStackView() {
               <AskView
                 inputRef={inputRef}
                 onAddToBoard={handleAddToBoard}
+                onEditSql={handleEditSql}
                 onOpenSettings={handleOpenSettings}
                 onReviewInputs={handleReviewInputs}
                 onRunWidget={handleRunWidget}

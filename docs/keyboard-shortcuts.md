@@ -11,7 +11,8 @@ Conch is built for the keyboard. Press `Cmd + K` on any row to see what else it 
 | `Enter`                  | Ask, run the widget, or open the board             |
 | `Tab`                    | Edit a widget's inputs before it runs              |
 | `Cmd + K`                | Actions for the selected row                       |
-| `Cmd + Y`                | Search every past question                         |
+| `Cmd + E`                | Open the SQL editor, with the SQL typed after `>`  |
+| `Cmd + Y`                | Search past questions and SQL                      |
 | `>` / `#` / `@`          | Run SQL, browse tables, switch connection          |
 | `Cmd + ,`                | Settings                                           |
 | `Esc`                    | Go back, clear the field, then close               |
@@ -24,10 +25,26 @@ Conch is built for the keyboard. Press `Cmd + K` on any row to see what else it 
 | `Cmd + Enter`     | Ask a new question                |
 | `Cmd + number`    | Switch between the answer's views |
 | `Cmd + E`         | Show or hide the SQL              |
+| `Cmd + Shift + E` | Open the SQL in the SQL editor    |
 | `Cmd + C`         | Copy the SQL                      |
 | `Cmd + S`         | Save as a widget                  |
 | `Cmd + Shift + S` | Save as a widget with inputs      |
 | `Esc`             | Stop a running answer             |
+
+## SQL editor
+
+Press `Cmd + E` in the launcher.
+
+| Shortcut              | Action                                              |
+| --------------------- | --------------------------------------------------- |
+| `Cmd + Enter`         | Run the statement at the cursor, or the selection   |
+| `Cmd + Shift + Enter` | Run every statement                                 |
+| `Cmd + .`             | Stop                                                |
+| `Cmd + 1` to `9`      | Show the result of that statement                   |
+| `Cmd + S`             | Review and commit the open transaction              |
+| `Cmd + Shift + F`     | Format the SQL                                      |
+| `Tab` / `Enter`       | Take the suggestion                                 |
+| `Esc`                 | Stop, or go back (twice when a transaction is open) |
 
 ## Table rows
 

@@ -9,7 +9,12 @@ import { wait } from "@/test/wait";
 
 import { RootView } from "./root-view";
 
-const NO_ASK = { reopen: null, start: vi.fn(), startSql: vi.fn() };
+const NO_ASK = {
+  editSql: vi.fn(),
+  reopen: null,
+  start: vi.fn(),
+  startSql: vi.fn(),
+};
 
 const reduced = vi.hoisted(() => ({ value: false }));
 
@@ -37,6 +42,7 @@ function Harness({ onEditConnection }: { onEditConnection: () => void }) {
         openActivity: vi.fn(),
         openApp: vi.fn(),
         openBoard: vi.fn(),
+        openEditor: vi.fn(),
         openHistory: vi.fn(),
         openImport: vi.fn(),
         openSettings: vi.fn(),

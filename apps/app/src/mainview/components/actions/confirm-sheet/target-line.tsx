@@ -32,9 +32,11 @@ export function TargetLine({ review }: { review: ActionReview }) {
           <span>Writes to</span>
           <WriteTarget>{target.name}</WriteTarget>
           <EnvironmentBadge environment={target.environment} />
-          <span className="text-panel-muted">
-            · at most {rowsPhrase(limits.maxAffectedRows ?? 1)}
-          </span>
+          {limits.maxAffectedRows === undefined ? null : (
+            <span className="text-panel-muted">
+              · at most {rowsPhrase(limits.maxAffectedRows)}
+            </span>
+          )}
         </p>
       );
     }

@@ -53,7 +53,7 @@ export const useRootRun = ({
   onActivate,
   openDraft,
 }: UseRootRunOptions) => {
-  const { start, startSql, reopen, lastAnswerId } = ask;
+  const { editSql, start, startSql, reopen, lastAnswerId } = ask;
   const previewTable = useCallback(
     ({ schema, table }: TableRootItem) => {
       if (preview) {
@@ -114,6 +114,10 @@ export const useRootRun = ({
           return;
         }
         case "recent": {
+          if (item.ask.origin === "sql") {
+            editSql(item.ask.sql, item.ask.connectionId);
+            return;
+          }
           if (reopen && isShownAnswer(item, lastAnswerId)) {
             reopen();
             return;
@@ -143,6 +147,7 @@ export const useRootRun = ({
     },
     [
       buildApp,
+      editSql,
       lastAnswerId,
       onActivate,
       openAlert,

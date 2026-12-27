@@ -42,6 +42,12 @@ const ThemeEditView = lazy(async () => {
   return { default: module.ThemeEditView };
 });
 
+// CodeMirror only loads once someone opens the editor.
+const SqlEditorScreen = lazy(async () => {
+  const module = await import("@/components/sql-editor/sql-editor-screen");
+  return { default: module.SqlEditorScreen };
+});
+
 // The panel renderer only loads once someone builds an app.
 const MiniAppGenerateView = lazy(async () => {
   const module = await loadGenerateView();
@@ -49,10 +55,8 @@ const MiniAppGenerateView = lazy(async () => {
 });
 
 // While the builder loads, a build keeps its full frame instead of collapsing.
-function GenerateFallback({ building }: { building: boolean }) {
-  return building ? (
-    <div aria-hidden style={{ height: "var(--panel-max-height)" }} />
-  ) : null;
+function FullFrame() {
+  return <div aria-hidden style={{ height: "var(--panel-max-height)" }} />;
 }
 
 const MiniAppNameView = lazy(async () => {
@@ -130,9 +134,7 @@ const renderAppView = (
   switch (view.kind) {
     case "mini-app-generate": {
       return (
-        <Suspense
-          fallback={<GenerateFallback building={view.target.prompt !== ""} />}
-        >
+        <Suspense fallback={view.target.prompt === "" ? null : <FullFrame />}>
           <MiniAppGenerateView
             onDone={onDone}
             onOpenSettings={onOpenSettings}
@@ -231,6 +233,28 @@ const renderActionView = (
   }
 };
 
+const renderDataView = (view: LauncherView, onBack: () => void): ReactNode => {
+  switch (view.kind) {
+    case "table-rows": {
+      return <TableRowsView onBack={onBack} target={view.target} />;
+    }
+    case "sql-editor": {
+      return (
+        <Suspense fallback={<FullFrame />}>
+          <SqlEditorScreen
+            connectionId={view.connectionId}
+            onBack={onBack}
+            sql={view.sql}
+          />
+        </Suspense>
+      );
+    }
+    default: {
+      return null;
+    }
+  }
+};
+
 const renderFeatureView = (
   view: LauncherView,
   {
@@ -240,6 +264,7 @@ const renderFeatureView = (
     themes,
   }: Pick<ViewSlots, "actions" | "apps" | "onBack" | "themes">
 ): ReactNode =>
+  renderDataView(view, onBack) ??
   renderActionView(view, actions, onBack) ??
   renderAppView(view, apps, onBack) ??
   renderThemeView(view, themes, onBack);
@@ -380,9 +405,6 @@ export const renderView = (view: LauncherView, slots: ViewSlots) => {
           target={view.target}
         />
       );
-    }
-    case "table-rows": {
-      return <TableRowsView onBack={onBack} target={view.target} />;
     }
     case "import": {
       return <ImportView onBack={onBack} onDone={onImportDone} />;

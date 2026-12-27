@@ -92,7 +92,7 @@ describe("write permissions", () => {
     expect(confirm).toHaveBeenCalledWith({
       confirmLabel: "Allow Write Actions",
       detail:
-        "Row edits and saved actions will be able to change data on this connection. Every write still asks you first.",
+        "The SQL editor, row edits and saved actions will be able to change data on this connection. Nothing is saved before you confirm it.",
       message: "Allow write actions on analytics-prod?",
       title: "Allow write actions",
     });

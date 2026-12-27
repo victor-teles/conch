@@ -20,6 +20,7 @@ const [command] = rootCommands({
   newBoard: vi.fn(),
   newSourceWidget: vi.fn(),
   openActivity: vi.fn(),
+  openEditor: vi.fn(),
   openHistory: vi.fn(),
   openImport: vi.fn(),
   openSettings: vi.fn(),
@@ -94,9 +95,22 @@ describe("rowActions", () => {
     }
   });
 
+  it("opens typed SQL in the editor instead of asking it", () => {
+    const typed = {
+      ask: makeRecent({ origin: "sql" }),
+      id: "recent-2",
+      kind: "recent",
+    } as const;
+    expect(labelsOf(typed)).toStrictEqual([
+      "Open in SQL Editor",
+      "Copy SQL",
+      "Remove from History",
+    ]);
+  });
+
   it.each([
     ["ask", ["Ask", "Copy Prompt"]],
-    ["sql", ["Run", "Copy SQL"]],
+    ["sql", ["Run", "Copy SQL", "Open in SQL Editor"]],
     ["lookup", ["Find", "Copy Value"]],
     ["table", ["Open", "Copy Table Name", "Show Columns", "Preview as SQL"]],
     [
@@ -104,6 +118,7 @@ describe("rowActions", () => {
       [
         "Ask Again",
         "Run SQL (no AI)",
+        "Open in SQL Editor",
         "Copy SQL",
         "Copy Prompt",
         "Copy Ask Link",

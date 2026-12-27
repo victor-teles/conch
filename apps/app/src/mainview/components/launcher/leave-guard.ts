@@ -13,6 +13,9 @@ export const mayLeave = (): boolean => {
   return false;
 };
 
+// For a reset nobody asked for: it must not count as a request to leave.
+export const isLeaveGuarded = (): boolean => guard.ask !== null;
+
 export const useLeaveGuard = (active: boolean, onAsked: () => void): void => {
   const present = useIsPresent();
   const guarding = active && present;

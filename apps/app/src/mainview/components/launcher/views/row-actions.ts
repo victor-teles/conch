@@ -7,6 +7,7 @@ import {
   CornerDownLeftIcon,
   LinkIcon,
   PlayIcon,
+  SquarePenIcon,
   Trash2Icon,
   XIcon,
 } from "lucide-react";
@@ -29,6 +30,7 @@ export type RowActionId =
   | "copy-table"
   | "show-columns"
   | "run-sql"
+  | "edit-sql"
   | "preview-table"
   | "remove-recent"
   | "dismiss-alert"
@@ -77,6 +79,23 @@ const copy = (
   keys?: readonly string[]
 ): RowAction => ({ icon: ClipboardCopyIcon, id, keys, label, tone: "default" });
 
+export const EDIT_KEYS = ["⌘", "E"] as const;
+
+export const editSqlAction = {
+  icon: SquarePenIcon,
+  id: "edit-sql",
+  label: "Open in SQL Editor",
+  tone: "default",
+} as const satisfies RowAction;
+
+const removeRecent: RowAction = {
+  icon: XIcon,
+  id: "remove-recent",
+  keys: ["⌃", "X"],
+  label: "Remove from History",
+  tone: "destructive",
+};
+
 export const PREVIEW_ROWS_LABEL = "Preview Rows";
 export const SHOW_ANSWER_LABEL = "Show Answer";
 
@@ -99,7 +118,11 @@ export const rowActions = (
       return [run, copy("copy-prompt", "Copy Prompt")];
     }
     case "sql": {
-      return [run, copy("copy-sql", "Copy SQL", SECOND_KEYS)];
+      return [
+        run,
+        copy("copy-sql", "Copy SQL", SECOND_KEYS),
+        { ...editSqlAction, keys: EDIT_KEYS },
+      ];
     }
     case "lookup": {
       return [run, copy("copy-value", "Copy Value", SECOND_KEYS)];
@@ -128,6 +151,13 @@ export const rowActions = (
         : [{ ...run, label: PREVIEW_ROWS_LABEL }, copyName, columns];
     }
     case "recent": {
+      if (item.ask.origin === "sql") {
+        return [
+          { ...run, label: editSqlAction.label },
+          copy("copy-sql", "Copy SQL", SECOND_KEYS),
+          removeRecent,
+        ];
+      }
       return [
         run,
         {
@@ -138,6 +168,7 @@ export const rowActions = (
           label: "Run SQL (no AI)",
           tone: "default",
         },
+        { ...editSqlAction, disabled: !sqlRunnable },
         copy("copy-sql", "Copy SQL"),
         copy("copy-prompt", "Copy Prompt"),
         {
@@ -146,13 +177,7 @@ export const rowActions = (
           label: "Copy Ask Link",
           tone: "default",
         },
-        {
-          icon: XIcon,
-          id: "remove-recent",
-          keys: ["⌃", "X"],
-          label: "Remove from History",
-          tone: "destructive",
-        },
+        removeRecent,
       ];
     }
     case "alert": {

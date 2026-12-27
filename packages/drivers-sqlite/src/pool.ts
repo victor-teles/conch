@@ -14,8 +14,12 @@ import type {
   RowWrite,
   RowWriteOptions,
   SchemaInfo,
+  SqlTransaction,
+  SqlTransactions,
+  StatementOutcome,
   TableItem,
   TabularResult,
+  TransactionPort,
   ViewItem,
 } from "@conch/core";
 import type { Database, Statement } from "bun:sqlite";
@@ -23,7 +27,9 @@ import type { Database, Statement } from "bun:sqlite";
 import {
   assertOneRowWritten,
   assertRowUnchanged,
+  changesRows,
   DbError,
+  OpenTransactions,
   tooManyRows,
   validateSchemaName,
 } from "@conch/core";
@@ -104,15 +110,30 @@ function rowsToColumns(
   }));
 }
 
-export class SqlitePool implements Pool, GuardedWrite {
+const LOCK_WAIT_MS = 2000;
+
+export class SqlitePool implements Pool, GuardedWrite, SqlTransactions {
   readonly dialect: DialectType = "sqlite";
   readonly supportsExplain = false;
   #db: Database | null;
   readonly #engine: string;
+  readonly #openAnother: (() => Database) | null;
+  readonly #transactions = new OpenTransactions();
 
-  constructor(db: Database, engine: string) {
+  // A database in memory belongs to its one connection, so it can't open
+  // another.
+  constructor(
+    db: Database,
+    engine: string,
+    openAnother: (() => Database) | null = null
+  ) {
     this.#db = db;
     this.#engine = engine;
+    this.#openAnother = openAnother;
+  }
+
+  get transactional(): boolean {
+    return this.#openAnother !== null;
   }
 
   get engine(): string {
@@ -238,6 +259,23 @@ export class SqlitePool implements Pool, GuardedWrite {
     });
   }
 
+  // The transaction has its own connection, so tables, boards and questions
+  // keep reading what is saved.
+  beginTransaction(_schema: string | null): Promise<SqlTransaction> {
+    try {
+      this.#requireDb();
+      const db = this.#openAnother?.();
+      if (!db) {
+        throw DbError.unsupported(
+          "Transactions need a database that is stored in a file."
+        );
+      }
+      return Promise.resolve(this.#transactions.start(sqliteTransaction(db)));
+    } catch (error) {
+      return Promise.reject(mapSqliteError(error));
+    }
+  }
+
   // bun:sqlite runs synchronously, so the statement can't be interrupted
   // part-way; cancellation is honoured before it starts and before COMMIT.
   #inWriteTransaction<T>(
@@ -279,18 +317,18 @@ export class SqlitePool implements Pool, GuardedWrite {
     );
   }
 
-  close(): Promise<void> {
+  async close(): Promise<void> {
     const db = this.#db;
     if (!db) {
-      return Promise.resolve();
+      return;
     }
     this.#db = null;
+    await this.#transactions.rollbackAll();
     try {
       db.close();
     } catch {
       // already closed
     }
-    return Promise.resolve();
   }
 
   #requireDb(): Database {
@@ -300,6 +338,52 @@ export class SqlitePool implements Pool, GuardedWrite {
     return this.#db;
   }
 }
+
+const queryStatement = (
+  db: Database,
+  sql: string,
+  maxRows: number
+): StatementOutcome => {
+  const result = runStatement(db, sql, [], maxRows);
+  return {
+    affectedRows: changesRows(sql, "sqlite") ? result.rowCount : null,
+    result: { ...result, rowCount: result.rows.length },
+  };
+};
+
+const sqliteTransaction = (db: Database): TransactionPort => {
+  const run = async (sql: string) => {
+    await Promise.resolve();
+    db.run(sql);
+  };
+  try {
+    db.run(`PRAGMA busy_timeout = ${LOCK_WAIT_MS}`);
+    db.run("BEGIN IMMEDIATE");
+  } catch (error) {
+    db.close();
+    throw error;
+  }
+  return {
+    commit: () => run("COMMIT"),
+    // bun:sqlite runs synchronously: nothing can reach a running statement.
+    interrupt: async () => {
+      await Promise.resolve();
+    },
+    keep: () => run("RELEASE conch_statement"),
+    mapError: mapSqliteError,
+    mark: () => run("SAVEPOINT conch_statement"),
+    query: async (sql, maxRows) => {
+      await Promise.resolve();
+      return queryStatement(db, sql, maxRows);
+    },
+    release: () => db.close(),
+    rollback: () => run("ROLLBACK"),
+    undo: async () => {
+      await run("ROLLBACK TO conch_statement");
+      await run("RELEASE conch_statement");
+    },
+  };
+};
 
 const writeRows = (db: Database, sql: string, params: BindValue[]): number =>
   db.query<unknown, BindValue[]>(sql).run(...params).changes;

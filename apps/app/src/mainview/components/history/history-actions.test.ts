@@ -48,6 +48,7 @@ describe("history actions", () => {
     ).toStrictEqual([
       ["ask-again", "default"],
       ["run-sql", "default"],
+      ["edit-sql", "default"],
       ["copy-sql", "default"],
       ["copy-prompt", "default"],
       ["save-widget", "default"],
@@ -62,22 +63,45 @@ describe("history actions", () => {
   it("runs stored SQL only where it was written", () => {
     expect(
       disabledIds(historyTarget(ask, [warehouse], warehouse))
-    ).toStrictEqual(["run-sql"]);
+    ).toStrictEqual(["run-sql", "edit-sql"]);
   });
 
   it.each(["mongodb", "redis"] as const)(
     "only asks a %s recent again",
     (language) => {
       expect(
-        historyActions(historyTarget(ask, [analytics], null), language)
+        historyActions(historyTarget(ask, [analytics], null), {
+          ...ask,
+          dialect: language,
+        })
           .filter((action) => action.disabled)
           .map((action) => action.id)
-      ).toStrictEqual(["run-sql", "save-widget"]);
+      ).toStrictEqual(["run-sql", "edit-sql", "save-widget"]);
     }
   );
 
   it("disables asking and running without a connection", () => {
-    expect(disabledIds(null)).toStrictEqual(["ask-again", "run-sql"]);
+    expect(disabledIds(null)).toStrictEqual([
+      "ask-again",
+      "run-sql",
+      "edit-sql",
+    ]);
+  });
+
+  it("opens typed SQL in the editor instead of asking it", () => {
+    const actions = historyActions(historyTarget(ask, [analytics], null), {
+      ...ask,
+      origin: "sql",
+    });
+    expect(actions.map(({ id }) => id)).toStrictEqual([
+      "edit-sql",
+      "run-sql",
+      "copy-sql",
+      "save-widget",
+      "remove",
+      "clear",
+    ]);
+    expect(actions[0]?.keys).toStrictEqual(["↩"]);
   });
 
   it("shows the shortcuts the view handles", () => {

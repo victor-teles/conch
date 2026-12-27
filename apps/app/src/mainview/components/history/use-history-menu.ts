@@ -17,7 +17,10 @@ const commandFor = (
 ): (() => unknown) => {
   switch (id) {
     case "ask-again": {
-      return commands.askAgain;
+      return commands.openSelected;
+    }
+    case "edit-sql": {
+      return commands.editSql;
     }
     case "run-sql": {
       return commands.runSql;

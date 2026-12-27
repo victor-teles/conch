@@ -64,7 +64,7 @@ const templateError = (message: string): DbError =>
 const backslashEscapes = (dialect: DialectType): boolean =>
   dialect === "mysql" || dialect === "clickhouse";
 
-const closingQuote = (
+export const closingQuote = (
   sql: string,
   start: number,
   quote: string,
@@ -89,7 +89,7 @@ const closingQuote = (
   return -1;
 };
 
-const dollarQuoteEnd = (sql: string, start: number): number | null => {
+export const dollarQuoteEnd = (sql: string, start: number): number | null => {
   if (start > 0 && IDENTIFIER_CHAR.test(sql[start - 1] ?? "")) {
     return null;
   }
@@ -101,7 +101,7 @@ const dollarQuoteEnd = (sql: string, start: number): number | null => {
   return close === -1 ? -1 : close + tag.length;
 };
 
-const lineEnd = (sql: string, start: number): number => {
+export const lineEnd = (sql: string, start: number): number => {
   const end = sql.indexOf("\n", start);
   return end === -1 ? sql.length : end;
 };

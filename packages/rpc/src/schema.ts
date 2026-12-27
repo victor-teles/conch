@@ -68,6 +68,14 @@ import type {
   SourceTarget,
   SourceTestResult,
 } from "./source-config.ts";
+import type {
+  EditorConnectionRequest,
+  EditorOutcome,
+  EditorStatementRequest,
+  EditorTransaction,
+  EditorTransactionMessage,
+  RunEditorStatementRequest,
+} from "./sql-editor.ts";
 import type { RunSqlParams, SchemaPeek } from "./sql-run.ts";
 import type {
   OpenTableRequest,
@@ -439,6 +447,23 @@ export interface RpcSchema {
     prepareAction: { params: PrepareActionRequest; response: ActionPreview };
     executeAction: { params: { token: string }; response: ActionOutcome };
     discardActionToken: { params: { token: string }; response: void };
+    runEditorStatement: {
+      params: RunEditorStatementRequest;
+      response: EditorOutcome;
+    };
+    cancelEditorRun: { params: { runId: string }; response: void };
+    getEditorTransaction: {
+      params: EditorConnectionRequest;
+      response: EditorTransaction | null;
+    };
+    prepareEditorCommit: {
+      params: EditorConnectionRequest;
+      response: ActionPreview;
+    };
+    prepareEditorStatement: {
+      params: EditorStatementRequest;
+      response: ActionPreview;
+    };
     openTable: { params: OpenTableRequest; response: TablePage };
     prepareRowChanges: {
       params: PrepareRowChangesRequest;
@@ -495,6 +520,7 @@ export interface RpcSchema {
     updateProgress: { percent: number; downloaded: number; total: number };
     askEvent: AskEventMessage;
     lookupEvent: LookupEventMessage;
+    editorTransactionChanged: EditorTransactionMessage;
     boardChanged: { boardId: string };
     watchesChanged: Record<string, never>;
     widgetSampled: { widgetId: string; valuesKey: string };

@@ -42,6 +42,7 @@ import { createMcpEmulator } from "@/lib/browser-mcp-stub";
 import { recordedAssumptions } from "@/lib/browser-refine-stub";
 import { demoSchemaPeek } from "@/lib/browser-schema-stub";
 import { createSourceEmulator } from "@/lib/browser-source-stub";
+import { createSqlEditorEmulator } from "@/lib/browser-sql-editor-stub";
 import { createTableEmulator } from "@/lib/browser-table-stub";
 import { createThemeEmulator } from "@/lib/browser-theme-stub";
 import { createWatchEmulator } from "@/lib/browser-watch-stub";
@@ -376,6 +377,13 @@ const createDispatcher = (emit: EmitMessage) => {
     connectionName: connectionSummary,
     isAllowed: (id) => actions.isAllowed("connection", id),
   });
+  const editor = createSqlEditorEmulator({
+    connectionName: connectionSummary,
+    emit: (message) => emit("editorTransactionChanged", message),
+    isAllowed: (id) => actions.isAllowed("connection", id),
+    preview: tables.preview,
+    remember: widgets.rememberAsk,
+  });
   const boards = createBoardEmulator({
     now: () => new Date(),
     onChanged: (boardId) => emit("boardChanged", { boardId }),
@@ -443,6 +451,7 @@ const createDispatcher = (emit: EmitMessage) => {
     applyImport: (payload) => bundles.applyImport(payload),
     ask: (payload) => asks.ask(payload as AskParams),
     cancelAsk: (payload) => asks.cancel((payload as { askId: string }).askId),
+    cancelEditorRun: noop,
     cancelLookup: (payload) =>
       lookups.cancel((payload as { lookupId: string }).lookupId),
     cancelWidgetRun: noop,
@@ -475,7 +484,9 @@ const createDispatcher = (emit: EmitMessage) => {
     discardActionToken: async (payload) => {
       const { token } = payload as { token: string };
       const apps = await miniApps;
-      return tables.discard(token) || apps.discard(token)
+      return tables.discard(token) ||
+        editor.discard(token) ||
+        apps.discard(token)
         ? undefined
         : actionRequests.discardActionToken?.(payload);
     },
@@ -485,6 +496,7 @@ const createDispatcher = (emit: EmitMessage) => {
       const apps = await miniApps;
       return (
         tables.execute(token) ??
+        editor.execute(token) ??
         apps.execute(token) ??
         actionRequests.executeAction?.(payload)
       );
@@ -501,6 +513,8 @@ const createDispatcher = (emit: EmitMessage) => {
     getBoard: (payload) => boards.getBoard(payload as { boardId: string }),
     getClipboardLookups: () => ({ enabled: readClipboardLookups() }),
     getConnections: () => readConnections(),
+    getEditorTransaction: (payload) =>
+      editor.getTransaction(payload as { connectionId: string }),
     getExperimental: () => ({
       enabled: readExperimental(),
       hasActivity: actions.listActionActivity().activity.length > 0,
@@ -543,6 +557,12 @@ const createDispatcher = (emit: EmitMessage) => {
     peekSchema: () => demoSchemaPeek(),
     pickCaCertificate: () => BROWSER_CA_CERT_PATH,
     pickSshIdentityFile: () => BROWSER_SSH_IDENTITY_PATH,
+    prepareEditorCommit: (payload) =>
+      editor.prepareCommit(payload as { connectionId: string }),
+    prepareEditorStatement: (payload) =>
+      editor.prepareStatement(
+        payload as Parameters<typeof editor.prepareStatement>[0]
+      ),
     prepareRowChanges: (payload) =>
       tables.prepareRowChanges(
         payload as Parameters<typeof tables.prepareRowChanges>[0]
@@ -565,6 +585,8 @@ const createDispatcher = (emit: EmitMessage) => {
     revealLog: () => null,
     revealSaved: noop,
     rotateMcpToken: () => mcp.rotateMcpToken(),
+    runEditorStatement: (payload) =>
+      editor.run(payload as Parameters<typeof editor.run>[0]),
     runSql: (payload) => asks.runSql(payload as RunSqlParams),
     runWidget: async (payload) => {
       const request = payload as RunWidgetRequest;
