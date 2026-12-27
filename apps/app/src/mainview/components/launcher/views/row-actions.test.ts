@@ -45,6 +45,7 @@ const tableItem = {
     name: "orders",
     rowEstimate: null,
   },
+  type: "table" as const,
 };
 
 const ITEMS: RowMenuItem[] = [

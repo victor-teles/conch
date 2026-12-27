@@ -98,6 +98,42 @@ export const DEMO_SCHEMA: SchemaInfo = {
           column("billed_at", "date"),
         ]),
       ],
+      views: [
+        {
+          columns: [
+            column("id", "int8", { isPrimaryKey: false }),
+            column("plan", "text"),
+            column("billed_at", "date"),
+          ],
+          name: "active_subscriptions",
+        },
+      ],
+    },
+    {
+      name: "billing",
+      tables: [
+        table(
+          "invoices",
+          96_400,
+          [
+            column("id", "int8"),
+            column("customer_id", "int8"),
+            column("status", "text"),
+            column("total", "numeric(12,2)"),
+            column("created_at", "timestamptz"),
+          ],
+          {
+            foreignKeys: [
+              {
+                columns: ["customer_id"],
+                name: "invoices_customer_fk",
+                referencedColumns: ["id"],
+                referencedTable: "public.customers",
+              },
+            ],
+          }
+        ),
+      ],
       views: [],
     },
   ],

@@ -8,7 +8,7 @@ import type {
   TablePage,
 } from "@conch/rpc";
 
-import { DbError } from "@conch/core/client";
+import { DbError, relationsOf } from "@conch/core/client";
 import { rowsPhrase, TABLE_PAGE_ROWS } from "@conch/rpc";
 
 import { DEMO_SCHEMA } from "@/lib/browser-schema-stub";
@@ -52,6 +52,7 @@ interface TableStubDeps {
 
 interface StubTable {
   columns: ColumnDetail[];
+  isView: boolean;
   rows: Row[];
 }
 
@@ -148,15 +149,16 @@ export const createTableEmulator = (deps: TableStubDeps) => {
     if (known) {
       return known;
     }
-    const detail = DEMO_SCHEMA.schemas
-      .flatMap((schema) => schema.tables)
-      .find((item) => item.name === name);
-    if (!detail) {
+    const relation = relationsOf(DEMO_SCHEMA).find(
+      (item) => item.table.name === name
+    );
+    if (!relation) {
       throw new DbError("TABLE_MISSING", `${name} no longer exists.`);
     }
-    const { columns } = detail;
+    const { columns } = relation.table;
     const table = {
       columns,
+      isView: relation.type === "view",
       rows: Array.from({ length: DEMO_ROWS }, (_, index) =>
         columns.map((column) => demoCell(column, index))
       ),
@@ -189,7 +191,7 @@ export const createTableEmulator = (deps: TableStubDeps) => {
     },
 
     openTable: (request: OpenTableRequest): TablePage => {
-      const { columns, rows } = tableFor(request.table);
+      const { columns, isView, rows } = tableFor(request.table);
       const matching = rows.filter(matcherFor(columns, request.filter));
       const end = request.offset + TABLE_PAGE_ROWS;
       const page = { request, rows: matching.slice(request.offset, end) };
@@ -204,9 +206,9 @@ export const createTableEmulator = (deps: TableStubDeps) => {
           isNullable: column.isNullable,
           name: column.name,
         })),
-        editing: {
-          state: deps.isAllowed(request.connectionId) ? "ready" : "off",
-        },
+        editing: isView
+          ? { reason: "Rows of a view can't be edited.", state: "unavailable" }
+          : { state: deps.isAllowed(request.connectionId) ? "ready" : "off" },
         hasMore: matching.length > end,
         offset: request.offset,
         pageId,

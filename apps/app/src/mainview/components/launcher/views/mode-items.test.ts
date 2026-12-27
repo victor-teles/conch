@@ -112,7 +112,14 @@ describe("modeView", () => {
       active: analytics,
       connections,
       input: { mode: "table", needle: "ord" },
-      tables: [{ id: "table-public.orders", schema: "public", table: orders }],
+      tables: [
+        {
+          id: "table-public.orders",
+          schema: "public",
+          table: orders,
+          type: "table",
+        },
+      ],
       tablesOpen: true,
     });
     expect(result.sections[0]?.items).toStrictEqual([
@@ -122,6 +129,7 @@ describe("modeView", () => {
         opens: true,
         schema: "public",
         table: orders,
+        type: "table",
       },
     ]);
   });

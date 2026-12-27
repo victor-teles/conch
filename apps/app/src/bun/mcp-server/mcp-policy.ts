@@ -142,7 +142,10 @@ export const publicSchema = (
     [...item.tables, ...item.views].map((table) => ({ schema: item, table }))
   );
   const matching = filter
-    ? all.filter(({ table }) => filter.has(table.name))
+    ? all.filter(
+        ({ schema: owner, table }) =>
+          filter.has(table.name) || filter.has(`${owner.name}.${table.name}`)
+      )
     : all;
   const tables: PublicSchema["tables"] = [];
   let columns = 0;

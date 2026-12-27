@@ -106,6 +106,8 @@ export type {
   ViewItem,
 } from "./types.ts";
 export { isSqlDialect } from "./types.ts";
+export { relationsOf } from "./relations.ts";
+export type { Relation } from "./relations.ts";
 export { flattenRecords } from "./flatten.ts";
 export type { FlattenOptions } from "./flatten.ts";
 export {

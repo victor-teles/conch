@@ -309,6 +309,15 @@ describe("editing rows", () => {
     ).toBeNull();
   });
 
+  it("opens a view read only", async () => {
+    const view = await ready({ table: "active_subscriptions" });
+    await status(view, "Rows 1–100, more below · read only");
+    await userEvent.keyboard("x");
+    await expect
+      .element(view.screen.getByText("Rows of a view can't be edited."))
+      .toBeVisible();
+  });
+
   it("explains a table that cannot be edited", async () => {
     const tables = rowsStub(() => true);
     const reason = "orders has no primary key.";

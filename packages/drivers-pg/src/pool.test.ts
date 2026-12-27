@@ -19,31 +19,33 @@ interface QueryFixtures {
 const empty: QueryRows = { rows: [] };
 
 const dispatchQuery = (sql: string, fixtures: QueryFixtures): QueryRows => {
-  if (
-    sql.includes("FROM pg_class") &&
-    sql.includes("relkind IN ('r', 'p', 'v')")
-  ) {
+  if (sql.includes("FROM pg_class") && sql.includes("AS kind")) {
     return fixtures.relations ?? empty;
   }
-  if (sql.includes("FROM information_schema.columns")) {
+  if (sql.includes("FROM pg_attribute a")) {
     return fixtures.columns ?? empty;
   }
   if (sql.includes("FROM pg_index")) {
     return fixtures.indexes ?? empty;
   }
-  if (
-    sql.includes("FROM information_schema.table_constraints") &&
-    sql.includes("FOREIGN KEY")
-  ) {
+  if (sql.includes("FROM pg_constraint")) {
     return fixtures.foreignKeys ?? empty;
   }
   throw new Error(`Unexpected query in dispatch: ${sql}`);
 };
 
+const inPublic = ({ rows }: QueryRows): QueryRows => ({
+  rows: rows.map((row) => ({
+    referenced_schema: "public",
+    table_schema: "public",
+    ...row,
+  })),
+});
+
 const buildPool = (fixtures: QueryFixtures) => {
   const query = vi.fn<(sql: string) => Promise<QueryRows>>().mockImplementation(
     // eslint-disable-next-line @typescript-eslint/require-await
-    async (sql) => dispatchQuery(sql, fixtures)
+    async (sql) => inPublic(dispatchQuery(sql, fixtures))
   );
   const fakePool = { query } as unknown as PgPoolType;
   return { fakePool, query };
@@ -115,7 +117,7 @@ describe("postgresPool.fetchSchema", () => {
             column_default: null,
             column_name: "id",
             data_type: "integer",
-            is_nullable: "NO",
+            is_nullable: false,
             is_pk: true,
             table_name: "users",
           },
@@ -123,7 +125,7 @@ describe("postgresPool.fetchSchema", () => {
             column_default: null,
             column_name: "email",
             data_type: "text",
-            is_nullable: "YES",
+            is_nullable: true,
             is_pk: false,
             table_name: "users",
           },
@@ -153,7 +155,7 @@ describe("postgresPool.fetchSchema", () => {
             column_default: null,
             column_name: "user_id",
             data_type: "integer",
-            is_nullable: "NO",
+            is_nullable: false,
             is_pk: true,
             table_name: "user_roles",
           },
@@ -161,7 +163,7 @@ describe("postgresPool.fetchSchema", () => {
             column_default: null,
             column_name: "role_id",
             data_type: "integer",
-            is_nullable: "NO",
+            is_nullable: false,
             is_pk: true,
             table_name: "user_roles",
           },
@@ -272,7 +274,7 @@ describe("postgresPool.fetchSchema", () => {
             column_default: null,
             column_name: "id",
             data_type: "integer",
-            is_nullable: "NO",
+            is_nullable: false,
             is_pk: false,
             table_name: "active_users",
           },
@@ -299,6 +301,65 @@ describe("postgresPool.fetchSchema", () => {
     });
   });
 
+  it("lists every schema, the current one first", async () => {
+    const { fakePool } = buildPool({
+      columns: {
+        rows: [
+          { column_name: "id", table_name: "users", table_schema: "billing" },
+          { column_name: "email", table_name: "users" },
+        ],
+      },
+      relations: {
+        rows: [
+          { kind: "r", name: "users", table_schema: "billing" },
+          { kind: "r", name: "users" },
+        ],
+      },
+    });
+    const { schemas } = await new PostgresPool(fakePool).fetchSchema("public");
+    expect(
+      schemas.map(({ name, tables }) => [name, tables[0]?.columns[0]?.name])
+    ).toStrictEqual([
+      ["public", "email"],
+      ["billing", "id"],
+    ]);
+  });
+
+  it("names the schema of a referenced table in another one", async () => {
+    const { fakePool } = buildPool({
+      foreignKeys: {
+        rows: [
+          {
+            column_name: "user_id",
+            constraint_name: "invoices_user_fk",
+            referenced_column: "id",
+            referenced_table: "users",
+            table_name: "invoices",
+            table_schema: "billing",
+          },
+        ],
+      },
+      relations: {
+        rows: [{ kind: "r", name: "invoices", table_schema: "billing" }],
+      },
+    });
+    const { schemas } = await new PostgresPool(fakePool).fetchSchema("public");
+    expect(schemas[1]?.tables[0]?.foreignKeys[0]?.referencedTable).toBe(
+      "public.users"
+    );
+  });
+
+  it("lists materialized views with the views", async () => {
+    const { fakePool } = buildPool({
+      relations: { rows: [{ kind: "m", name: "daily_totals" }] },
+    });
+    const { schemas } = await new PostgresPool(fakePool).fetchSchema("public");
+    expect(schemas[0]?.tables).toStrictEqual([]);
+    expect(schemas[0]?.views.map((view) => view.name)).toStrictEqual([
+      "daily_totals",
+    ]);
+  });
+
   it("reads table, view and column comments in the schema queries", async () => {
     const { fakePool, query } = buildPool({
       columns: {
@@ -308,7 +369,7 @@ describe("postgresPool.fetchSchema", () => {
             column_name: "status",
             comment: "1 new, 2 paid, 3 shipped",
             data_type: "integer",
-            is_nullable: "NO",
+            is_nullable: false,
             is_pk: false,
             table_name: "orders",
           },
@@ -317,7 +378,7 @@ describe("postgresPool.fetchSchema", () => {
             column_name: "id",
             comment: null,
             data_type: "integer",
-            is_nullable: "NO",
+            is_nullable: false,
             is_pk: true,
             table_name: "orders",
           },

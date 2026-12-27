@@ -26,6 +26,8 @@ import {
   DbError,
   guardDestructive,
   parseDuckdb,
+  rowsBySchema,
+  schemaNames,
   tooManyRows,
   validateSchemaName,
   WRITE_STATEMENT_TIMEOUT_MS,
@@ -91,18 +93,26 @@ export class DuckdbPool implements Pool, GuardedWrite {
     const conn = await this.#connect();
     try {
       const [relations, columns, indexes, foreignKeys] = await Promise.all([
-        fetchRelations(conn, schemaName),
-        fetchAllColumns(conn, schemaName),
-        fetchAllIndexes(conn, schemaName),
-        fetchAllForeignKeys(conn, schemaName),
+        fetchRelations(conn),
+        fetchAllColumns(conn),
+        fetchAllIndexes(conn),
+        fetchAllForeignKeys(conn),
       ]);
-      const { tables, views } = buildSchemaItem(
-        relations,
-        columns,
-        indexes,
-        foreignKeys
-      );
-      return { schemas: [{ name: schemaName, tables, views }] };
+      const relationsOf = rowsBySchema(relations);
+      const columnsOf = rowsBySchema(columns);
+      const indexesOf = rowsBySchema(indexes);
+      const foreignKeysOf = rowsBySchema(foreignKeys);
+      return {
+        schemas: schemaNames(schemaName, relations).map((name) => ({
+          name,
+          ...buildSchemaItem(
+            relationsOf(name),
+            columnsOf(name),
+            indexesOf(name),
+            foreignKeysOf(name)
+          ),
+        })),
+      };
     } catch (error) {
       throw mapDuckdbError(error);
     } finally {
@@ -484,14 +494,18 @@ export function mapDuckdbError(err: unknown): DbError {
   return new DbError(e.code ?? "DB_ERROR", message);
 }
 
-interface RelationRow {
+interface CatalogRow {
+  table_schema: string;
+}
+
+interface RelationRow extends CatalogRow {
   table_name: string;
   table_type: string;
   estimated_size: string | number | null;
   comment?: string | null;
 }
 
-interface ColumnRow {
+interface ColumnRow extends CatalogRow {
   table_name: string;
   column_name: string;
   data_type: string;
@@ -501,14 +515,14 @@ interface ColumnRow {
   comment?: string | null;
 }
 
-interface IndexRow {
+interface IndexRow extends CatalogRow {
   table_name: string;
   index_name: string;
   is_unique: boolean;
   expressions: string | null;
 }
 
-interface ForeignKeyRow {
+interface ForeignKeyRow extends CatalogRow {
   table_name: string;
   constraint_name: string | null;
   constraint_column_names: string[];
@@ -531,41 +545,38 @@ interface ViewLike {
   comment?: string;
 }
 
-async function fetchRelations(
-  conn: DuckDBConnection,
-  schema: string
-): Promise<RelationRow[]> {
+async function fetchRelations(conn: DuckDBConnection): Promise<RelationRow[]> {
   const reader = await conn.runAndReadAll(
-    `SELECT t.table_name AS table_name,
+    `SELECT t.table_schema AS table_schema,
+            t.table_name AS table_name,
             t.table_type AS table_type,
             dt.estimated_size AS estimated_size,
             COALESCE(dt.comment, dv.comment) AS comment
        FROM information_schema.tables t
        LEFT JOIN duckdb_tables() dt
-         ON dt.schema_name = t.table_schema
+         ON dt.database_name = t.table_catalog
+        AND dt.schema_name = t.table_schema
         AND dt.table_name  = t.table_name
        LEFT JOIN duckdb_views() dv
-         ON dv.schema_name = t.table_schema
+         ON dv.database_name = t.table_catalog
+        AND dv.schema_name = t.table_schema
         AND dv.view_name   = t.table_name
-       WHERE t.table_schema = $schema
-       ORDER BY t.table_name`,
-    { schema }
+       WHERE t.table_catalog = current_database()
+       ORDER BY t.table_schema, t.table_name`
   );
   return reader.getRowObjectsJson() as unknown as RelationRow[];
 }
 
-async function fetchAllColumns(
-  conn: DuckDBConnection,
-  schema: string
-): Promise<ColumnRow[]> {
+async function fetchAllColumns(conn: DuckDBConnection): Promise<ColumnRow[]> {
   const reader = await conn.runAndReadAll(
     `WITH pk_columns AS (
-       SELECT table_name, unnest(constraint_column_names) AS column_name
+       SELECT schema_name, table_name, unnest(constraint_column_names) AS column_name
          FROM duckdb_constraints()
-        WHERE schema_name = $schema
+        WHERE database_name = current_database()
           AND constraint_type = 'PRIMARY KEY'
      )
-     SELECT c.table_name      AS table_name,
+     SELECT c.schema_name     AS table_schema,
+            c.table_name      AS table_name,
             c.column_name     AS column_name,
             c.data_type       AS data_type,
             c.is_nullable     AS is_nullable,
@@ -574,45 +585,41 @@ async function fetchAllColumns(
             c.comment         AS comment
        FROM duckdb_columns() c
        LEFT JOIN pk_columns pk
-         ON pk.table_name  = c.table_name
+         ON pk.schema_name = c.schema_name
+        AND pk.table_name  = c.table_name
         AND pk.column_name = c.column_name
-       WHERE c.schema_name = $schema
-       ORDER BY c.table_name, c.column_index`,
-    { schema }
+       WHERE c.database_name = current_database()
+         AND NOT c.internal
+       ORDER BY c.schema_name, c.table_name, c.column_index`
   );
   return reader.getRowObjectsJson() as unknown as ColumnRow[];
 }
 
-async function fetchAllIndexes(
-  conn: DuckDBConnection,
-  schema: string
-): Promise<IndexRow[]> {
+async function fetchAllIndexes(conn: DuckDBConnection): Promise<IndexRow[]> {
   const reader = await conn.runAndReadAll(
-    `SELECT table_name, index_name, is_unique, expressions
+    `SELECT schema_name AS table_schema, table_name, index_name, is_unique, expressions
        FROM duckdb_indexes()
-      WHERE schema_name = $schema
+      WHERE database_name = current_database()
         AND NOT is_primary
-      ORDER BY table_name, index_name`,
-    { schema }
+      ORDER BY schema_name, table_name, index_name`
   );
   return reader.getRowObjectsJson() as unknown as IndexRow[];
 }
 
 async function fetchAllForeignKeys(
-  conn: DuckDBConnection,
-  schema: string
+  conn: DuckDBConnection
 ): Promise<ForeignKeyRow[]> {
   const reader = await conn.runAndReadAll(
-    `SELECT table_name,
+    `SELECT schema_name AS table_schema,
+            table_name,
             constraint_name,
             constraint_column_names,
             referenced_table,
             referenced_column_names
        FROM duckdb_constraints()
-      WHERE schema_name = $schema
+      WHERE database_name = current_database()
         AND constraint_type = 'FOREIGN KEY'
-      ORDER BY table_name, constraint_name`,
-    { schema }
+      ORDER BY schema_name, table_name, constraint_name`
   );
   return reader.getRowObjectsJson() as unknown as ForeignKeyRow[];
 }

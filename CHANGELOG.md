@@ -13,6 +13,7 @@ The first release of Conch as a database launcher. Earlier versions (0.0.x, name
 - Refine an answer in place, drill into a segment, and see the assumptions the SQL made.
 - `>` runs your own SQL read-only, `#` browses tables, `@` switches connection, and pasting an id or an email finds every table that holds it.
 - Open a table with `#` and edit it: page and filter the rows, change cells, add and delete rows, then review every change and save them together. Works on PostgreSQL, MySQL, SQL Server, SQLite and DuckDB tables with a primary key.
+- Every schema and view of a PostgreSQL, SQL Server or DuckDB database: browse them with `#`, ask about them, and expose them to agents with the rest of the connection.
 - Widgets: saved answers with typed inputs that run again without the AI.
 - Boards: windows of widgets that refresh on a schedule.
 - Watches: a widget's value in the menu bar, and a notification when it crosses a line you set.

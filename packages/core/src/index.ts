@@ -33,6 +33,9 @@ export {
   assertOneRowWritten,
   assertRowUnchanged,
 } from "./row-writes.ts";
+export { relationsOf } from "./relations.ts";
+export type { Relation } from "./relations.ts";
+export { rowsBySchema, schemaNames } from "./schema-rows.ts";
 export {
   createActionStore,
   createPermissionStore,

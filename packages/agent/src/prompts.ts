@@ -49,7 +49,7 @@ Rules:
 - Reply with SQL only: no prose, no Markdown, no code fences.
 - Start with a one-line comment that describes the result, for example: -- Monthly recurring revenue by region in 2026
 - Write exactly one SELECT statement (a WITH … SELECT is fine). Never modify data or schema, and never use SELECT … INTO.
-- Use ${label} syntax and only the tables and columns listed below.
+- Use ${label} syntax and only the tables, views and columns listed below. Keep the schema prefix when a name has one.
 - Alias every output column in snake_case, and never use SELECT *.
 - Return money in major units: divide amounts stored in minor units (columns like *_cents) by 100.0 and alias them without the _cents suffix.
 - For a time series, put the time bucket in the first column and order by it ascending.

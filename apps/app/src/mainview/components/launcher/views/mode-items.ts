@@ -80,11 +80,9 @@ export const modeView = ({
   }
   if (input.mode === "table") {
     const items: RootItem[] = tables.map((entry) => ({
-      id: entry.id,
+      ...entry,
       kind: "table",
       opens: tablesOpen,
-      schema: entry.schema,
-      table: entry.table,
     }));
     return view(
       items.length > 0 ? [{ id: "tables", items, label: "Tables" }] : []

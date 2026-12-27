@@ -41,19 +41,19 @@ interface QueryFixtures {
 
 const dispatch = (sql: string, fixtures: QueryFixtures): QueryResult => {
   if (sql.includes("FROM information_schema.tables")) {
-    return fixtures.relations ?? empty;
+    return inMain(fixtures.relations ?? empty);
   }
   if (sql.includes("FROM duckdb_columns()")) {
-    return fixtures.columns ?? empty;
+    return inMain(fixtures.columns ?? empty);
   }
   if (sql.includes("FROM duckdb_indexes()")) {
-    return fixtures.indexes ?? empty;
+    return inMain(fixtures.indexes ?? empty);
   }
   if (
     sql.includes("FROM duckdb_constraints()") &&
     sql.includes("FOREIGN KEY")
   ) {
-    return fixtures.foreignKeys ?? empty;
+    return inMain(fixtures.foreignKeys ?? empty);
   }
   if (sql.startsWith("EXPLAIN (FORMAT JSON)")) {
     return {
@@ -66,6 +66,14 @@ const dispatch = (sql: string, fixtures: QueryFixtures): QueryResult => {
   }
   return fixtures.arbitrary ?? empty;
 };
+
+const inMain = ({ columns = [], rows }: QueryResult): QueryResult =>
+  columns.some((column) => column.name === "table_schema")
+    ? { columns, rows }
+    : {
+        columns: [{ name: "table_schema", type: "VARCHAR" }, ...columns],
+        rows: rows.map((row) => ["main", ...row]),
+      };
 
 const fakeReader = (result: QueryResult) => ({
   columnName: (i: number) => result.columns?.[i]?.name ?? `col_${i}`,
@@ -232,6 +240,32 @@ describe("duckdbPool > fetchSchema", () => {
     ]);
     expect(schema.tables.map((t) => t.rowEstimate)).toStrictEqual([10, 200]);
     expect(schema.views.map((v) => v.name)).toStrictEqual(["active_users"]);
+  });
+
+  it("lists every schema, the current one first", async () => {
+    const columns = ["table_schema", "table_name", "table_type"].map(
+      (name) => ({ name, type: "VARCHAR" })
+    );
+    const { pool } = buildPool({
+      relations: {
+        columns,
+        rows: [
+          ["billing", "invoices", "BASE TABLE"],
+          ["billing", "unpaid", "VIEW"],
+          ["main", "users", "BASE TABLE"],
+        ],
+      },
+    });
+    const { schemas } = await pool.fetchSchema("main");
+    expect(
+      schemas.map(({ name, tables, views }) => [
+        name,
+        ...[...tables, ...views].map((item) => item.name),
+      ])
+    ).toStrictEqual([
+      ["main", "users"],
+      ["billing", "invoices", "unpaid"],
+    ]);
   });
 
   it("reads table, view and column comments in the catalog queries", async () => {

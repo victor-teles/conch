@@ -46,7 +46,7 @@ const schema: SchemaInfo = {
         ]),
         tableOf("events", [column("kind", "text")]),
       ],
-      views: [],
+      views: [{ columns: [column("id", "bigint")], name: "open_orders" }],
     },
   ],
 };
@@ -195,6 +195,7 @@ describe("opening a table", () => {
 
   it.each([
     ["a table without a key", {}, { table: "events" }],
+    ["a view", {}, { table: "open_orders" }],
     ["a database it can't write to", { writable: false }, {}],
   ])("only reads %s", async (_label, options, request) => {
     await expect(setup(options).open(request)).resolves.toMatchObject({

@@ -1,4 +1,9 @@
-import type { DatabaseConnection, Pool, SchemaInfo } from "@conch/core";
+import type {
+  DatabaseConnection,
+  Pool,
+  Relation,
+  SchemaInfo,
+} from "@conch/core";
 import type { TableRef } from "@conch/core/table-rows";
 import type {
   ActionOutcome,
@@ -11,7 +16,7 @@ import type {
   TableTarget,
 } from "@conch/rpc";
 
-import { DbError, supportsGuardedWrites } from "@conch/core";
+import { DbError, relationsOf, supportsGuardedWrites } from "@conch/core";
 import {
   isEditableColumn,
   rowKeyOf,
@@ -19,7 +24,6 @@ import {
   tablePageSql,
 } from "@conch/core/table-rows";
 import {
-  ACTION_TOKEN_TTL_MS,
   OpenTableRequest,
   PrepareRowChangesRequest,
   TABLE_PAGE_ROWS,
@@ -31,6 +35,7 @@ import type { LoadedRows } from "./row-edit-preview.ts";
 import type { WritePermissions } from "./write-permissions.ts";
 
 import { redactionFor } from "./audited-run.ts";
+import { createConfirmTokens } from "./confirm-tokens.ts";
 import { tabular } from "./connection-access.ts";
 import { compiledChanges, planChanges, saveLabel } from "./row-edit-preview.ts";
 
@@ -60,7 +65,13 @@ interface Pending {
   run: AuditedRun;
   call: ResolvedCall;
   connectionId: string;
-  expiresAt: number;
+}
+
+interface OpenRelation {
+  database: string;
+  pool: Pool;
+  ref: TableRef;
+  type: Relation["type"];
 }
 
 const failure = (code: string, message: string): DbError =>
@@ -115,7 +126,7 @@ const assertEditable = (
 // a save names rows by their place and bun checks them against the server.
 export const createRowEditService = (deps: RowEditDeps) => {
   const pages = new Map<string, CachedPage>();
-  const tokens = new Map<string, Pending>();
+  const tokens = createConfirmTokens<Pending>(deps);
   const reading: { controller: AbortController | null } = { controller: null };
 
   const requireConnection = async (id: string): Promise<DatabaseConnection> => {
@@ -135,19 +146,10 @@ export const createRowEditService = (deps: RowEditDeps) => {
     return pageId;
   };
 
-  const pruneTokens = (): void => {
-    const now = deps.now().getTime();
-    for (const [token, pending] of tokens) {
-      if (pending.expiresAt <= now) {
-        tokens.delete(token);
-      }
-    }
-  };
-
   const resolveTable = async (
     connection: DatabaseConnection,
     { schema, table: name }: TableTarget
-  ) => {
+  ): Promise<OpenRelation> => {
     const { database, pool } = await deps.openPool(connection);
     const { dialect } = pool;
     if (!(dialect && supportsTableRows(dialect))) {
@@ -156,20 +158,26 @@ export const createRowEditService = (deps: RowEditDeps) => {
       );
     }
     const info = await deps.loadSchema(connection.id, database);
-    const table = info.schemas
-      .find((item) => item.name === schema)
-      ?.tables.find((item) => item.name === name);
-    if (!table) {
+    const relation = relationsOf(info).find(
+      (item) => item.schema === schema && item.table.name === name
+    );
+    if (!relation) {
       throw failure("TABLE_MISSING", `${name} no longer exists.`);
     }
-    return { database, pool, ref: { dialect, schema, table } };
+    const { table, type } = relation;
+    return { database, pool, ref: { dialect, schema, table }, type };
   };
 
   const editingOf = async (
     connection: DatabaseConnection,
-    pool: Pool,
-    { dialect, table }: TableRef
+    { pool, ref: { dialect, table }, type }: OpenRelation
   ): Promise<TableEditing> => {
+    if (type === "view") {
+      return {
+        reason: "Rows of a view can't be edited.",
+        state: "unavailable",
+      };
+    }
     if (!supportsGuardedWrites(pool)) {
       return {
         reason: "Conch can't change rows in this database.",
@@ -218,19 +226,10 @@ export const createRowEditService = (deps: RowEditDeps) => {
   };
 
   return {
-    discardToken(token: unknown): void {
-      tokens.delete(String(token));
-    },
+    discardToken: tokens.discard,
 
     async execute(token: string): Promise<ActionOutcome> {
-      const pending = tokens.get(token);
-      tokens.delete(token);
-      if (!pending || deps.now().getTime() >= pending.expiresAt) {
-        throw failure(
-          "TOKEN_EXPIRED",
-          "This confirmation expired. Review your changes again."
-        );
-      }
+      const pending = tokens.take(token);
       const connection = await requireConnection(pending.connectionId);
       if (!(await deps.permissions.isAllowed("connection", connection.id))) {
         throw writesOff(connection);
@@ -241,10 +240,11 @@ export const createRowEditService = (deps: RowEditDeps) => {
     async openTable(input: unknown): Promise<TablePage> {
       const request = OpenTableRequest.parse(input);
       const connection = await requireConnection(request.connectionId);
-      const { database, pool, ref } = await resolveTable(connection, request);
+      const relation = await resolveTable(connection, request);
+      const { database, pool, ref } = relation;
       const read = await readRows(pool, database, ref, request);
       const rows = read.slice(0, TABLE_PAGE_ROWS);
-      const editing = await editingOf(connection, pool, ref);
+      const editing = await editingOf(connection, relation);
       return {
         columns: columnsOf(ref),
         editing,
@@ -261,8 +261,7 @@ export const createRowEditService = (deps: RowEditDeps) => {
       };
     },
 
-    owns: (token: unknown): token is string =>
-      typeof token === "string" && tokens.has(token),
+    owns: tokens.owns,
 
     async prepare(input: unknown): Promise<ActionPreview> {
       const { changes, pageId } = PrepareRowChangesRequest.parse(input);
@@ -287,10 +286,7 @@ export const createRowEditService = (deps: RowEditDeps) => {
       const bound = planned.flatMap((change) => change.bound);
       const compiled = compiledChanges(writes);
       const summary = summaryOf(connection);
-      const expiresAt = deps.now().getTime() + ACTION_TOKEN_TTL_MS;
-      const token = deps.newToken();
-      pruneTokens();
-      tokens.set(token, {
+      const issued = tokens.issue({
         call: {
           connectionId: connection.id,
           database: page.database,
@@ -298,7 +294,6 @@ export const createRowEditService = (deps: RowEditDeps) => {
           writes,
         },
         connectionId: connection.id,
-        expiresAt,
         run: {
           actionId: "row-edit",
           auditWidgetId: null,
@@ -314,11 +309,10 @@ export const createRowEditService = (deps: RowEditDeps) => {
         bound,
         compiled,
         effect: "write",
-        expiresAt: new Date(expiresAt).toISOString(),
         label,
         limits: { maxAffectedRows: writes.length },
         target: summary,
-        token,
+        ...issued,
       };
     },
   };

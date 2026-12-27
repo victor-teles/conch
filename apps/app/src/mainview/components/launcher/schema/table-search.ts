@@ -1,26 +1,23 @@
-import type { SchemaInfo, TableItem } from "@conch/core/client";
+import type { Relation, SchemaInfo } from "@conch/core/client";
+
+import { relationsOf } from "@conch/core/client";
 
 import { fuzzyMatch } from "@/lib/fuzzy-match";
 
-export const MAX_TABLES_SHOWN = 50;
+export const MAX_TABLES_SHOWN = 300;
 
-export interface CatalogTable {
+export interface CatalogTable extends Relation {
   id: string;
-  schema: string;
-  table: TableItem;
 }
 
 export const tableItemId = (schema: string, table: string): string =>
   `table-${schema}.${table}`;
 
 export const catalogTables = (schema: SchemaInfo): CatalogTable[] =>
-  schema.schemas.flatMap((group) =>
-    group.tables.map((table) => ({
-      id: tableItemId(group.name, table.name),
-      schema: group.name,
-      table,
-    }))
-  );
+  relationsOf(schema).map((relation) => ({
+    ...relation,
+    id: tableItemId(relation.schema, relation.table.name),
+  }));
 
 const EXACT = 3;
 const PREFIX = 2;

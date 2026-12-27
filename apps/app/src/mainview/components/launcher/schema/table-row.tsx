@@ -1,15 +1,13 @@
-import type { TableItem } from "@conch/core/client";
-
-import { TableIcon } from "lucide-react";
+import { EyeIcon, TableIcon } from "lucide-react";
 
 import { LauncherRow } from "@/components/launcher/launcher-row";
 
-import { rowEstimateLabel } from "./table-summary";
+import type { CatalogTable } from "./table-search";
+
+import { sizeLabel } from "./table-summary";
 
 interface TableRowProps {
-  id: string;
-  schema: string;
-  table: TableItem;
+  entry: CatalogTable;
   selected: boolean;
   describedBy?: string;
   onHover: (id: string) => void;
@@ -17,32 +15,31 @@ interface TableRowProps {
 }
 
 export function TableRow({
-  id,
-  schema,
-  table,
+  entry,
   selected,
   describedBy,
   onHover,
   onRun,
 }: TableRowProps) {
+  const Icon = entry.type === "view" ? EyeIcon : TableIcon;
   return (
     <LauncherRow
       describedBy={describedBy}
-      id={id}
+      id={entry.id}
       onHover={onHover}
       onRun={onRun}
       selected={selected}
     >
-      <TableIcon
+      <Icon
         aria-hidden
         className="relative size-3.5 shrink-0 text-panel-muted"
       />
       <span className="relative flex min-w-0 flex-1 flex-col">
         <span className="truncate font-mono text-[12px] text-foreground">
-          {table.name}
+          {entry.table.name}
         </span>
         <span className="truncate type-micro text-panel-muted">
-          {schema} · {rowEstimateLabel(table.rowEstimate)}
+          {entry.schema} · {sizeLabel(entry)}
         </span>
       </span>
     </LauncherRow>

@@ -1,5 +1,7 @@
 import type { TableItem } from "@conch/core/client";
 
+import type { CatalogTable } from "./table-search";
+
 const compact = new Intl.NumberFormat("en-US", {
   maximumFractionDigits: 1,
   notation: "compact",
@@ -14,6 +16,18 @@ export const rowEstimateLabel = (rowEstimate: number | null): string =>
   rowEstimate === null
     ? "rows unknown"
     : `~${compact.format(rowEstimate)} rows`;
+
+export const sizeLabel = ({ table, type }: CatalogTable): string =>
+  type === "view" ? "view" : rowEstimateLabel(table.rowEstimate);
+
+const spokenSize = ({ table, type }: CatalogTable): string => {
+  if (type === "view") {
+    return "view";
+  }
+  return table.rowEstimate === null
+    ? "row count unknown"
+    : `about ${compactLong.format(table.rowEstimate)} rows`;
+};
 
 const plural = (count: number, word: string): string =>
   `${count} ${word}${count === 1 ? "" : "s"}`;
@@ -34,14 +48,9 @@ export const foreignTargets = (table: TableItem): Map<string, string> => {
   return targets;
 };
 
-export const tableSummary = (table: TableItem): string => {
-  const parts = [
-    table.name,
-    columnCountLabel(table),
-    table.rowEstimate === null
-      ? "row count unknown"
-      : `about ${compactLong.format(table.rowEstimate)} rows`,
-  ];
+export const tableSummary = (entry: CatalogTable): string => {
+  const { table } = entry;
+  const parts = [table.name, columnCountLabel(table), spokenSize(entry)];
   const keys = table.columns
     .filter((column) => column.isPrimaryKey)
     .map((column) => column.name);
