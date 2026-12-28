@@ -137,7 +137,7 @@ jobs:
       - name: Require signing for a stable release
         if: needs.resolve-channel.outputs.channel == 'stable' && env.APPLE_CERTIFICATE == ''
         run: |
-          echo "::error::A stable release must be signed and notarized. Add the APPLE_CERTIFICATE, APPLE_CERTIFICATE_PASSWORD, APPLE_SIGNING_IDENTITY, APPLE_ID, APPLE_PASSWORD and APPLE_TEAM_ID secrets (see RELEASING.md)."
+          echo "::error::A stable release must be signed and notarized. Add the APPLE_CERTIFICATE, APPLE_CERTIFICATE_PASSWORD, APPLE_SIGNING_IDENTITY, APPLE_API_KEY_P8, APPLE_API_KEY_ID and APPLE_API_ISSUER_ID secrets (see RELEASING.md)."
           exit 1
 
       - name: Note unsigned beta build
@@ -187,16 +187,36 @@ jobs:
           security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
           security list-keychains -d user -s "$KEYCHAIN_PATH" $(security list-keychains -d user | xargs)
 
+      - name: Write the notarization key
+        if: env.APPLE_CERTIFICATE != ''
+        env:
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          echo -n "$APPLE_API_KEY_P8" | base64 --decode -o "$RUNNER_TEMP/notary-key.p8"
+
       - name: Build Electrobun app
         env:
           ELECTROBUN_DEVELOPER_ID: ${{ secrets.APPLE_SIGNING_IDENTITY }}
-          ELECTROBUN_APPLEID: ${{ secrets.APPLE_ID }}
-          ELECTROBUN_APPLEIDPASS: ${{ secrets.APPLE_PASSWORD }}
-          ELECTROBUN_TEAMID: ${{ secrets.APPLE_TEAM_ID }}
+          ELECTROBUN_APPLEAPIKEY: ${{ secrets.APPLE_API_KEY_ID }}
+          ELECTROBUN_APPLEAPIISSUER: ${{ secrets.APPLE_API_ISSUER_ID }}
+          ELECTROBUN_APPLEAPIKEYPATH: ${{ runner.temp }}/notary-key.p8
         working-directory: apps/app
         run: |
           bun run desktop:package
           bunx electrobun build --env=${{ needs.resolve-channel.outputs.electrobun_env }}
+
+      - name: Check that macOS accepts the installer
+        if: env.APPLE_CERTIFICATE != ''
+        env:
+          BUILD_ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          for DMG in apps/app/artifacts/*macos-"${BUILD_ARCH}"*.dmg; do
+            xcrun stapler validate "$DMG"
+            spctl --assess --verbose=2 --type open --context context:primary-signature "$DMG"
+          done
 
       - name: Upload the installer
         env:

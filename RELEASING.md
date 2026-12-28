@@ -22,11 +22,20 @@ A stable release refuses to build without these repository secrets. A beta build
 | `APPLE_CERTIFICATE`          | Your "Developer ID Application" certificate, exported as `.p12`, in base64 |
 | `APPLE_CERTIFICATE_PASSWORD` | The password you set when exporting the `.p12`                             |
 | `APPLE_SIGNING_IDENTITY`     | For example `Developer ID Application: Your Name (TEAMID)`                 |
-| `APPLE_ID`                   | The Apple ID that owns the developer account                               |
-| `APPLE_PASSWORD`             | An app-specific password for that Apple ID                                 |
-| `APPLE_TEAM_ID`              | The 10-character team id                                                   |
+| `APPLE_API_KEY_P8`           | An App Store Connect API key (`AuthKey_<id>.p8`), in base64                |
+| `APPLE_API_KEY_ID`           | The 10-character id of that key                                            |
+| `APPLE_API_ISSUER_ID`        | The issuer id shown above the list of keys                                 |
 
-To make the certificate value: `base64 -i DeveloperID.p12 | pbcopy`.
+The first three sign the app; the API key lets Apple notarize it. Create the key in App Store Connect, under Users and Access → Integrations → Team Keys, with the Developer role. Apple lets you download it only once.
+
+To set a file as a secret without printing it:
+
+```bash
+base64 -i DeveloperID.p12 | gh secret set APPLE_CERTIFICATE
+base64 -i AuthKey_<id>.p8 | gh secret set APPLE_API_KEY_P8
+```
+
+The current certificate expires on 2028-01-27. Before then, create a new one at developer.apple.com and replace the first two secrets. Copies already released keep working, because each signature carries a timestamp.
 
 ### Homebrew
 
@@ -72,3 +81,12 @@ bun run --cwd apps/app desktop:build
 ```
 
 This writes an unsigned stable build to `apps/app/artifacts`. It does not download the previous release or make patches; only CI does.
+
+To sign and notarize it as well, have the certificate in your login keychain and set these first:
+
+```bash
+export ELECTROBUN_DEVELOPER_ID="Developer ID Application: Your Name (TEAMID)"
+export ELECTROBUN_APPLEAPIKEY="<key id>"
+export ELECTROBUN_APPLEAPIISSUER="<issuer id>"
+export ELECTROBUN_APPLEAPIKEYPATH="$HOME/.appstoreconnect/private_keys/AuthKey_<key id>.p8"
+```
