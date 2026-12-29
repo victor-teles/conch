@@ -91,7 +91,7 @@ import {
   resolveSchemaName,
 } from "./connection-access.ts";
 import { createDownloads, writeExclusive } from "./downloads.ts";
-import { feedbackUrl } from "./feedback.ts";
+import { feedbackUrl, systemName } from "./feedback.ts";
 import { createHotkeySetting } from "./hotkey-setting.ts";
 import {
   ACTION_RESPONSE_BYTES,
@@ -970,7 +970,7 @@ export function createAppRpcs(host: AppHost) {
         feedbackUrl({
           arch: process.arch,
           channel: local.channel,
-          system: `macOS (Darwin ${os.release()})`,
+          system: systemName(process.platform, os.release()),
           version: local.version,
         })
       );

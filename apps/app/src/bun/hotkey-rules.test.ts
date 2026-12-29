@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import {
   checkLauncherHotkey,
-  NEEDS_MODIFIER_MESSAGE,
   UNKNOWN_KEY_MESSAGE,
   UNREADABLE_HOTKEY_MESSAGE,
 } from "./hotkey-rules.ts";
+import { platformWords } from "./platform-words.ts";
 
 describe("checkLauncherHotkey", () => {
   it.each([
@@ -40,7 +40,7 @@ describe("checkLauncherHotkey", () => {
     "refuses %s, which would get in the way of typing",
     (input) => {
       expect(checkLauncherHotkey(input)).toStrictEqual({
-        message: NEEDS_MODIFIER_MESSAGE,
+        message: platformWords("darwin").hotkeyNeedsModifier,
         ok: false,
       });
     }
@@ -65,4 +65,44 @@ describe("checkLauncherHotkey", () => {
       });
     }
   );
+});
+
+describe("checkLauncherHotkey on Windows", () => {
+  const check = (input: unknown) => checkLauncherHotkey(input, "win32");
+
+  it.each([
+    ["Option+Shift+Space", "Option+Shift+Space"],
+    ["CmdOrCtrl+Shift+K", "Control+Shift+K"],
+    ["ctrl+alt+space", "Control+Option+Space"],
+    ["Control+Space", "Control+Space"],
+    ["F9", "F9"],
+  ])("accepts %s as %s", (input, accelerator) => {
+    expect(check(input)).toStrictEqual({ accelerator, ok: true });
+  });
+
+  it.each([
+    ["Alt+Space", "menu of the current window"],
+    ["Alt+Tab", "switches windows"],
+    ["Alt+Shift+Tab", "switches windows"],
+    ["Alt+Escape", "switches windows"],
+    ["Alt+F4", "closes the current window"],
+    ["Ctrl+Escape", "Start menu"],
+    ["Ctrl+Shift+Escape", "Task Manager"],
+    ["F12", "debuggers"],
+    ["Command+Space", "Windows key"],
+    ["Win+Shift+K", "Windows key"],
+    ["Meta+L", "Windows key"],
+  ])("refuses %s, which Windows keeps", (input, reason) => {
+    expect(check(input)).toMatchObject({
+      message: expect.stringContaining(reason),
+      ok: false,
+    });
+  });
+
+  it("asks for a Windows modifier", () => {
+    expect(check("Shift+K")).toStrictEqual({
+      message: platformWords("win32").hotkeyNeedsModifier,
+      ok: false,
+    });
+  });
 });
