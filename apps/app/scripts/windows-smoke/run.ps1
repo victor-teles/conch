@@ -82,6 +82,13 @@ function Stop-App {
   Start-Sleep -Seconds 2
 }
 
+function Get-UninstallCommand {
+  Get-ChildItem "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall" -ErrorAction SilentlyContinue |
+    Where-Object { $_.PSChildName -like "*useconch*" } |
+    ForEach-Object { $_.GetValue("QuietUninstallString") } |
+    Select-Object -First 1
+}
+
 function Select-Backdrop {
   $area = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
   [Desktop]::Click($area.Left + 20, $area.Bottom - 20)
@@ -151,9 +158,13 @@ try {
     $welcome = Get-VisibleWindow "Welcome to Conch"
     Check "the Welcome window is open" ($null -ne $welcome)
     Check "the launcher stays hidden" ($null -eq (Get-Launcher))
+    $content = $welcome.Content
+    Check "Welcome is 640 by 560" ($content.Right -eq 640 -and $content.Bottom -eq 560) "$($content.Right) x $($content.Bottom)"
     Save-Shot "welcome"
+    $before = Get-WindowPixels $welcome
     Send-Chord Enter
     Start-Sleep -Seconds 2
+    Check "Welcome listens to the keyboard without a click" (Test-Changed $before (Get-WindowPixels $welcome))
     Save-Shot "welcome-hotkey"
     Send-Chord Alt, F4
     Check "Alt+F4 closes Welcome" ([bool](Wait-Until { -not (Get-VisibleWindow "Welcome to Conch") } 5))
@@ -227,6 +238,8 @@ try {
     Start-Sleep -Seconds 5
     Check "the launcher shows at launch" ($null -ne (Get-Launcher))
     Save-Shot "next-launch"
+    Send-Chord Esc
+    Check "it listens to the keyboard without a click" ([bool](Wait-Until { -not (Get-Launcher) } 5))
     Stop-App
   }
 
@@ -236,17 +249,22 @@ try {
     $script:appDir = $INSTALL_DIR
     $before = @(Get-HotkeyLines).Count
     Start-Process (Get-ChildItem $setupDir -Filter "*-Setup-canary.exe" | Select-Object -First 1).FullName
-    Start-Sleep -Seconds 2
-    Save-Shot "installing"
-    Check "the installer installs and starts the app" ([bool](Wait-Until { @(Get-HotkeyLines).Count -gt $before } 120))
+    Check "the installer registers the app" ([bool](Wait-Until { Get-UninstallCommand } 120))
+    Start-Sleep -Seconds 5
+    Save-Shot "installer-done"
+    Send-Chord Enter
+    Check "closing the installer starts the app" ([bool](Wait-Until { @(Get-HotkeyLines).Count -gt $before } 60))
     Start-Sleep -Seconds 5
     Check "the installed app is alive" (Test-Alive)
+    Check "it can open at login" (-not (Get-Log | Select-Object -Last 4 | Select-String "[login-item] unavailable" -SimpleMatch))
     Save-Shot "installed"
-    Stop-App
+    Invoke-Expression "& $(Get-UninstallCommand)"
+    Check "the uninstaller removes the app" ([bool](Wait-Until { -not (Test-Path (Join-Path $INSTALL_DIR "bin")) } 60))
+    Check "it keeps the app data" (Test-Path $KEY)
   }
 
   Step "Log" {
-    $bad = @(Get-Log | Where-Object { $_ -match "^\S+ error |\[crash\]" -and $_ -notmatch $EXPECTED_ERRORS })
+    $bad = @(Get-Log | Where-Object { $_ -match "^\S+ error |\[crash\]|\[rpc\] err " -and $_ -notmatch $EXPECTED_ERRORS })
     Check "the log has no errors" ($bad.Count -eq 0) ($bad -join " | ")
   }
 } finally {

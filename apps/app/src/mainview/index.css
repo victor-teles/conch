@@ -277,6 +277,23 @@
     scrollbar-width: thin;
     scrollbar-color: var(--muted-foreground) transparent;
   }
+  /* WebView2 puts arrow buttons on a thin scrollbar; its own parts have none. */
+  html[data-platform="windows"] * {
+    scrollbar-width: auto;
+    scrollbar-color: auto;
+  }
+  html[data-platform="windows"] *::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  html[data-platform="windows"] *::-webkit-scrollbar-thumb {
+    border: 3px solid transparent;
+    border-radius: 5px;
+    background: var(--muted-foreground) content-box;
+  }
+  html[data-platform="windows"] *::-webkit-scrollbar-corner {
+    background: transparent;
+  }
   img,
   svg {
     -webkit-user-drag: none;

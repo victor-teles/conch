@@ -87,6 +87,7 @@ export default defineConfig({
             "build/**",
             ".hutch/**",
             "**/*.browser.test.tsx",
+            "**/*.bun.test.ts",
           ],
           globals: true,
           name: "unit",

@@ -68,6 +68,11 @@ jobs:
         working-directory: apps/app
         run: bunx vitest run --project unit src/bun
 
+      - name: App, code that needs bun itself
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        working-directory: apps/app
+        run: bun run test:bun
+
   build-windows:
     name: Build Windows (x64, unsigned)
     runs-on: windows-2025

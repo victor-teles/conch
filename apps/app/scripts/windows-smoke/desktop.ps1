@@ -18,6 +18,7 @@ public static class Desktop {
     public string ClassName;
     public bool Visible;
     public Rect Bounds;
+    public Rect Content;
   }
 
   [StructLayout(LayoutKind.Sequential)]
@@ -39,6 +40,7 @@ public static class Desktop {
   [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc visit, IntPtr data);
   [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
   [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr window, out Rect bounds);
+  [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr window, out Rect bounds);
   [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowTextW(IntPtr window, StringBuilder text, int size);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassNameW(IntPtr window, StringBuilder text, int size);
@@ -66,6 +68,7 @@ public static class Desktop {
       window.ClassName = text.ToString();
       GetWindowThreadProcessId(handle, out window.ProcessId);
       GetWindowRect(handle, out window.Bounds);
+      GetClientRect(handle, out window.Content);
       found.Add(window);
       return true;
     }, IntPtr.Zero);
@@ -130,6 +133,25 @@ function Get-ScreenBitmap {
     $graphics.Dispose()
   }
   $bitmap
+}
+
+# Compares a grid of pixels inside the window, which is enough to tell one
+# screen of the app from another.
+function Get-WindowPixels($Window) {
+  $bitmap = Get-ScreenBitmap
+  $r = $Window.Bounds
+  for ($y = $r.Top + 40; $y -lt $r.Bottom - 5; $y += 4) {
+    for ($x = $r.Left + 5; $x -lt $r.Right - 5; $x += 4) { $bitmap.GetPixel($x, $y).ToArgb() }
+  }
+  $bitmap.Dispose()
+}
+
+function Test-Changed([int[]]$Before, [int[]]$After) {
+  $changed = 0
+  for ($i = 0; $i -lt [Math]::Min($Before.Count, $After.Count); $i += 1) {
+    if ($Before[$i] -ne $After[$i]) { $changed += 1 }
+  }
+  $changed -gt 100
 }
 
 function Wait-Until([scriptblock]$Condition, [double]$Seconds) {

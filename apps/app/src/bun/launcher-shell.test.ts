@@ -15,6 +15,7 @@ const fakeWindow = (rescaleFirst = false) => {
   const handlers = new Map<string, (event: unknown) => void>();
   const state = { frame: FRAME, moves: 0 };
   const window: LauncherWindow = {
+    activate: () => calls.push("activate"),
     getFrame: () => state.frame,
     hide: () => calls.push("hide"),
     on: (event, handler) => handlers.set(event, handler),
@@ -23,6 +24,9 @@ const fakeWindow = (rescaleFirst = false) => {
       state.moves += 1;
       const scale = rescaleFirst && state.moves === 1 ? 1.5 : 1;
       state.frame = { height: height * scale, width: width * scale, x, y };
+    },
+    webview: {
+      on: (event, handler) => handlers.set(event, handler),
     },
   };
   return { calls, handlers, state, window };
@@ -54,6 +58,13 @@ describe("plainLauncherShell", () => {
 
 describe("createWindowsLauncherShell", () => {
   afterEach(() => vi.restoreAllMocks());
+
+  it("gives the page the keyboard at a launch that shows the launcher", () => {
+    const { calls, handlers, window } = fakeWindow();
+    createWindowsLauncherShell(fakeDesktop()).adopt(window, vi.fn());
+    handlers.get("dom-ready")?.({});
+    expect(calls).toStrictEqual(["activate"]);
+  });
 
   it("releases the focus while the launcher still holds it", () => {
     const { calls, window } = fakeWindow();

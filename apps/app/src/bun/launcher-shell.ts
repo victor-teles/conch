@@ -1,8 +1,10 @@
 import type { Rect } from "./launcher-geometry.ts";
 import type { WindowHandle, WindowsDesktop } from "./windows-desktop.ts";
+import type { PageWindow } from "./windows-panel.ts";
 
-export interface LauncherWindow {
-  readonly ptr: number | null;
+import { focusPageWhenReady } from "./windows-panel.ts";
+
+export interface LauncherWindow extends PageWindow {
   getFrame(): Rect;
   setFrame(x: number, y: number, width: number, height: number): void;
   hide(): void;
@@ -64,6 +66,9 @@ export const createWindowsLauncherShell = (
       const handle = handleOf(window);
       if (handle !== null) {
         desktop?.hideFromTaskbar(handle);
+      }
+      if (desktop) {
+        focusPageWhenReady(window, desktop);
       }
       // Alt+F4 would close the only window that keeps the app alive.
       window.on("will-close", (event) => {

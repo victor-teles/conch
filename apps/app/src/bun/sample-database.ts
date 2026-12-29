@@ -7,16 +7,16 @@ import type { SampleData } from "./sample-data.ts";
 import { SAMPLE_SCHEMA } from "./sample-data.ts";
 
 const insertAll = (db: Database, data: SampleData): void => {
-  const customer = db.prepare(
+  using customer = db.prepare(
     "INSERT INTO customers (id, name, email, country, plan, created_at) VALUES (?, ?, ?, ?, ?, ?)"
   );
-  const product = db.prepare(
+  using product = db.prepare(
     "INSERT INTO products (id, name, category, price) VALUES (?, ?, ?, ?)"
   );
-  const order = db.prepare(
+  using order = db.prepare(
     "INSERT INTO orders (id, customer_id, status, total, created_at) VALUES (?, ?, ?, ?, ?)"
   );
-  const item = db.prepare(
+  using item = db.prepare(
     "INSERT INTO order_items (id, order_id, product_id, quantity, unit_price) VALUES (?, ?, ?, ?, ?)"
   );
   for (const row of data.customers) {
@@ -41,6 +41,8 @@ const insertAll = (db: Database, data: SampleData): void => {
 };
 
 // Written beside the target and renamed, so a crash never leaves half a file.
+// Windows can't rename an open file, and one unfinished statement keeps it
+// open: `transaction()` caches its own, and `close(true)` refuses leftovers.
 export const writeSampleDatabase = (
   filePath: string,
   data: SampleData
@@ -53,9 +55,11 @@ export const writeSampleDatabase = (
     for (const statement of SAMPLE_SCHEMA) {
       db.run(statement);
     }
-    db.transaction(() => insertAll(db, data))();
+    db.run("BEGIN");
+    insertAll(db, data);
+    db.run("COMMIT");
   } finally {
-    db.close();
+    db.close(true);
   }
   renameSync(draftPath, filePath);
 };

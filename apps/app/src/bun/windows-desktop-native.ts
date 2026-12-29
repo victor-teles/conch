@@ -2,10 +2,24 @@ import { dlopen, FFIType, ptr } from "bun:ffi";
 
 import type { WindowHandle, WindowsDesktop } from "./windows-desktop.ts";
 
-import { readWideString } from "./wide-string.ts";
-import { isTaskbarClass, withoutTaskbarButton } from "./windows-desktop.ts";
+import { readWideString, wideString } from "./wide-string.ts";
+import {
+  isTaskbarClass,
+  withFixedSize,
+  withoutTaskbarButton,
+} from "./windows-desktop.ts";
 
+const GWL_STYLE = -16;
 const GWL_EXSTYLE = -20;
+// SWP_NOSIZE | NOMOVE | NOZORDER | NOACTIVATE | FRAMECHANGED | ASYNCWINDOWPOS
+const REDRAW_FRAME = 0x40_37;
+const WM_SETICON = 0x80;
+const ICON_SIZES = [
+  { kind: 0, pixels: 16 },
+  { kind: 1, pixels: 32 },
+] as const;
+const IMAGE_ICON = 1;
+const LR_LOADFROMFILE = 0x10;
 const MAX_CLASS_NAME = 256;
 
 const openUser32 = () =>
@@ -24,10 +38,37 @@ const openUser32 = () =>
       returns: FFIType.u32,
     },
     IsWindow: { args: [FFIType.u64], returns: FFIType.i32 },
+    LoadImageW: {
+      args: [
+        FFIType.u64,
+        FFIType.ptr,
+        FFIType.u32,
+        FFIType.i32,
+        FFIType.i32,
+        FFIType.u32,
+      ],
+      returns: FFIType.u64,
+    },
+    PostMessageW: {
+      args: [FFIType.u64, FFIType.u32, FFIType.u64, FFIType.u64],
+      returns: FFIType.i32,
+    },
     SetForegroundWindow: { args: [FFIType.u64], returns: FFIType.i32 },
     SetWindowLongPtrW: {
       args: [FFIType.u64, FFIType.i32, FFIType.i64],
       returns: FFIType.i64,
+    },
+    SetWindowPos: {
+      args: [
+        FFIType.u64,
+        FFIType.u64,
+        FFIType.i32,
+        FFIType.i32,
+        FFIType.i32,
+        FFIType.i32,
+        FFIType.u32,
+      ],
+      returns: FFIType.i32,
     },
   });
 
@@ -43,6 +84,11 @@ export const openWindowsDesktop = (): WindowsDesktop | null => {
       return readWideString(new Uint8Array(name.buffer));
     };
     return {
+      fixSize: (handle) => {
+        const style = symbols.GetWindowLongPtrW(handle, GWL_STYLE);
+        symbols.SetWindowLongPtrW(handle, GWL_STYLE, withFixedSize(style));
+        symbols.SetWindowPos(handle, 0n, 0, 0, 0, 0, REDRAW_FRAME);
+      },
       focus: (handle) => symbols.SetForegroundWindow(handle) !== 0,
       foreground: () => symbols.GetForegroundWindow() || null,
       hideFromTaskbar: (handle) => {
@@ -60,6 +106,21 @@ export const openWindowsDesktop = (): WindowsDesktop | null => {
         return processId[0] === process.pid;
       },
       isTaskbar: (handle) => isTaskbarClass(classOf(handle)),
+      setIcon: (handle, iconPath) => {
+        for (const { kind, pixels } of ICON_SIZES) {
+          const icon = symbols.LoadImageW(
+            0n,
+            wideString(iconPath),
+            IMAGE_ICON,
+            pixels,
+            pixels,
+            LR_LOADFROMFILE
+          );
+          if (icon) {
+            symbols.PostMessageW(handle, WM_SETICON, BigInt(kind), icon);
+          }
+        }
+      },
     };
   } catch (error) {
     console.error(`[windows] user32 unavailable: ${String(error)}`);

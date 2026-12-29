@@ -83,6 +83,7 @@ async function main(): Promise<void> {
   windows = createPanelWindows({
     baseUrl: LAUNCHER_URL,
     createRpc: rpcs.createWindowRpc,
+    desktop,
     now: () => Date.now(),
     onClosed: (ref) => {
       if (ref.kind === "welcome") {

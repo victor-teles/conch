@@ -9,7 +9,7 @@ import { CrashView } from "./components/crash/crash-view";
 import Loader from "./components/loader";
 import { guardBrowserShortcuts } from "./lib/browser-shortcuts";
 import { isElectrobunHost } from "./lib/ipc";
-import { isMac, readPlatform, setPlatform } from "./lib/platform";
+import { getPlatform, isMac, readPlatform, setPlatform } from "./lib/platform";
 import { reportError, reportWindowErrors } from "./lib/report-error";
 import { initTheme } from "./lib/theme/theme-store";
 import { routeTree } from "./routeTree.gen";
@@ -26,6 +26,7 @@ setPlatform(
 if (isMac()) {
   document.documentElement.dataset.platform = "macos";
 } else {
+  document.documentElement.dataset.platform = getPlatform();
   guardBrowserShortcuts(window);
 }
 
