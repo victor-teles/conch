@@ -27,7 +27,7 @@ const windowsAppDir = ({ env, home }: AppDirHost): string => {
 export const resolveAppDir = (host: AppDirHost): string =>
   host.platform === "win32"
     ? windowsAppDir(host)
-    : path.join(host.home, APP_DIR);
+    : path.posix.join(host.home, APP_DIR);
 
 export function appDir(): string {
   return resolveAppDir({

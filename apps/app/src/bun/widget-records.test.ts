@@ -19,6 +19,7 @@ vi.mock<typeof NodeOs>(import("node:os"), async () => {
 });
 
 const {
+  appDir,
   decryptLine,
   encryptLine,
   recentAsksPath,
@@ -110,10 +111,7 @@ describe("records saved before the CardSpec version bump", () => {
   beforeEach(async () => {
     resetCryptoCache();
     setLegacyKeyLoader(noLegacyKey);
-    await fs.rm(path.join(TMP_HOME, ".config"), {
-      force: true,
-      recursive: true,
-    });
+    await fs.rm(appDir(), { force: true, recursive: true });
   });
 
   afterAll(async () => {
@@ -205,10 +203,7 @@ describe("widgets saved before sources", () => {
   beforeEach(async () => {
     resetCryptoCache();
     setLegacyKeyLoader(noLegacyKey);
-    await fs.rm(path.join(TMP_HOME, ".config"), {
-      force: true,
-      recursive: true,
-    });
+    await fs.rm(appDir(), { force: true, recursive: true });
   });
 
   it("upgrades v1 widgets in memory and rewrites only the one that changes", async () => {

@@ -45,12 +45,12 @@ function Save-Shot([string]$Name) {
 }
 
 function Get-AppProcesses([string]$Dir = $appDir) {
-  @(Get-Process | Where-Object { $_.Path -and $_.Path.StartsWith("$Dir\", "OrdinalIgnoreCase") })
+  Get-Process | Where-Object { $_.Path -and $_.Path.StartsWith("$Dir\", "OrdinalIgnoreCase") }
 }
 
 function Get-AppWindows {
   $ids = @(Get-AppProcesses | ForEach-Object Id)
-  @([Desktop]::Windows() | Where-Object { $_.ProcessId -in $ids -and $_.ClassName -eq "BasicWindowClass" })
+  [Desktop]::Windows() | Where-Object { $_.ProcessId -in $ids -and $_.ClassName -eq "BasicWindowClass" }
 }
 
 function Get-VisibleWindow([string]$Title) {
@@ -64,20 +64,20 @@ function Test-Alive {
 }
 
 function Get-Log {
-  if (Test-Path $LOG) { @(Get-Content $LOG) } else { @() }
+  if (Test-Path $LOG) { Get-Content $LOG }
 }
 
-function Get-HotkeyLines { @(Get-Log | Where-Object { $_ -match "\[launcher\] hotkey " }) }
+function Get-HotkeyLines { Get-Log | Where-Object { $_ -match "\[launcher\] hotkey " } }
 
 function Start-App {
-  $before = (Get-HotkeyLines).Count
+  $before = @(Get-HotkeyLines).Count
   Start-Process (Join-Path $appDir "bin\launcher.exe")
-  [bool](Wait-Until { (Get-HotkeyLines).Count -gt $before } 90)
+  [bool](Wait-Until { @(Get-HotkeyLines).Count -gt $before } 90)
 }
 
 function Stop-App {
   Get-AppProcesses | Stop-Process -Force -ErrorAction SilentlyContinue
-  Wait-Until { (Get-AppProcesses).Count -eq 0 } 10 | Out-Null
+  Wait-Until { @(Get-AppProcesses).Count -eq 0 } 10 | Out-Null
   # WebView2 leaves its profile locked until its own processes are gone.
   Start-Sleep -Seconds 2
 }
@@ -234,11 +234,11 @@ try {
     $setupDir = Join-Path $UNPACK_DIR "setup"
     Expand-Archive $InstallerZip $setupDir
     $script:appDir = $INSTALL_DIR
-    $before = (Get-HotkeyLines).Count
+    $before = @(Get-HotkeyLines).Count
     Start-Process (Get-ChildItem $setupDir -Filter "*-Setup-canary.exe" | Select-Object -First 1).FullName
     Start-Sleep -Seconds 2
     Save-Shot "installing"
-    Check "the installer installs and starts the app" ([bool](Wait-Until { (Get-HotkeyLines).Count -gt $before } 120))
+    Check "the installer installs and starts the app" ([bool](Wait-Until { @(Get-HotkeyLines).Count -gt $before } 120))
     Start-Sleep -Seconds 5
     Check "the installed app is alive" (Test-Alive)
     Save-Shot "installed"

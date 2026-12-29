@@ -33,6 +33,7 @@ const params = (
   ...overrides,
 });
 
+const IDENTITY_FILE = path.resolve("/Users/me/.ssh/id_ed25519");
 const INVALID = "The SSH tunnel settings are not valid.";
 
 describe("ssh options", () => {
@@ -58,13 +59,13 @@ describe("ssh options", () => {
       expect(
         parseSshOptions({
           host: "bastion.example.com",
-          identityFile: "/Users/me/.ssh/id_ed25519",
+          identityFile: IDENTITY_FILE,
           port: 2222,
           user: "ec2-user",
         })
       ).toStrictEqual({
         host: "bastion.example.com",
-        identityFile: "/Users/me/.ssh/id_ed25519",
+        identityFile: IDENTITY_FILE,
         port: 2222,
         user: "ec2-user",
       });
@@ -177,7 +178,10 @@ describe("ssh options", () => {
       await expect(
         parseConnectionOptions(
           params({
-            ssh: { host: "bastion", identityFile: "/no/such/conch/key" },
+            ssh: {
+              host: "bastion",
+              identityFile: path.resolve("/no/such/conch/key"),
+            },
           })
         )
       ).rejects.toMatchObject({ code: "SSH_IDENTITY_INVALID" });

@@ -7,5 +7,6 @@ export default defineConfig({
     environment: "node",
     exclude: ["src/**/*.win32.test.ts"],
     include: ["src/**/*.test.ts"],
+    setupFiles: ["./src/test-setup.ts"],
   },
 });

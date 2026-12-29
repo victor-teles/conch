@@ -35,6 +35,8 @@ vi.mock<typeof BunFfi>(
     }) as unknown as typeof BunFfi
 );
 
+vi.unmock("./dpapi.ts");
+
 const { createDpapiProtector } = await import("./dpapi.ts");
 
 const ADDRESS = 140_733_500_000_000n;

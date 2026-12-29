@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createAlertNotifier, NOTIFY_WINDOW_MS } from "./alert-notifier.ts";
+import { platformWords } from "./platform-words.ts";
 
 const setup = () => {
   const show = vi.fn();
@@ -49,7 +50,7 @@ describe("alert notifier", () => {
     vi.advanceTimersByTime(NOTIFY_WINDOW_MS);
     expect(show).toHaveBeenCalledTimes(4);
     expect(show).toHaveBeenLastCalledWith({
-      body: "Open the menu bar to see them.",
+      body: `${platformWords().openTray} to see them.`,
       silent: false,
       title: "2 more alerts",
     });

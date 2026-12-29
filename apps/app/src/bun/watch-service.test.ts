@@ -13,6 +13,7 @@ import type { TrayStatus } from "./tray-status.ts";
 import type { WatchStore } from "./watch-service.ts";
 import type { DetachedRun } from "./widget-service.ts";
 
+import { platformWords } from "./platform-words.ts";
 import { createWatchService } from "./watch-service.ts";
 
 const MINUTE = 60_000;
@@ -225,7 +226,7 @@ describe("watch service", () => {
       service.save({ ...draft({ menuBar: true }), widgetId: "signups" })
     ).rejects.toMatchObject({
       code: "INVALID_INPUT",
-      message: "Only KPI widgets can show in the menu bar.",
+      message: `Only KPI widgets can show ${platformWords().pinnedPlace}.`,
     });
     await expect(
       service.save({
@@ -305,7 +306,7 @@ describe("watch service", () => {
     await service.start();
     await advance(60 * MINUTE);
     expect(notify).toHaveBeenCalledExactlyOnceWith({
-      body: "It failed three times in a row. Open the menu bar to see why.",
+      body: `It failed three times in a row. ${platformWords().openTray} to see why.`,
       subtitle: "analytics",
       title: "Couldn't check MRR",
     });

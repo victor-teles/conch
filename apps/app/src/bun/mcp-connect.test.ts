@@ -2,7 +2,7 @@
 import type { McpServerConfig } from "@conch/rpc";
 
 import { fileURLToPath } from "node:url";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { COMMON_BIN_DIRS, resolveCommand, searchPath } from "./command-path.ts";
 import { connectWith, stdioEnvironment, transportFor } from "./mcp-connect.ts";
@@ -23,9 +23,14 @@ const stdioServer: McpServerConfig = {
   updatedAt: "",
 };
 
+// Windows adds no folders; command-path.test.ts covers it.
+const onMac = () =>
+  vi.spyOn(process, "platform", "get").mockReturnValue("darwin");
+
 describe("stdio servers", () => {
   afterEach(() => {
     delete process.env.CONCH_PARENT_SECRET;
+    vi.restoreAllMocks();
   });
 
   it("spawns the command with only a minimal environment plus its own values", async () => {
@@ -57,6 +62,7 @@ describe("stdio servers", () => {
   }, 20_000);
 
   it("puts the common install folders on the child's PATH", () => {
+    onMac();
     const env = stdioEnvironment(
       { API_KEY: "k" },
       { HOME: "/Users/me", PATH: "/usr/bin" }
@@ -78,7 +84,12 @@ const which = (command: string, { PATH }: { PATH: string }) =>
     : null;
 
 describe("resolveCommand", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it("resolves bare commands over the common folders and the user's PATH", () => {
+    onMac();
     expect(resolveCommand("npx", "/Users/me/bin", which)).toBe(
       "/opt/homebrew/bin/npx"
     );

@@ -152,11 +152,15 @@ describe("audit log", () => {
     });
   });
 
-  it("creates the log readable by the owner only", async () => {
-    await appendAudit({ id: "e1" });
-    const { mode } = await fs.stat(actionsAuditPath());
-    expect((mode % 0o1000).toString(8)).toBe("600");
-  });
+  // Windows has no owner-only mode; the log is encrypted everywhere.
+  it.skipIf(process.platform === "win32")(
+    "creates the log readable by the owner only",
+    async () => {
+      await appendAudit({ id: "e1" });
+      const { mode } = await fs.stat(actionsAuditPath());
+      expect((mode % 0o1000).toString(8)).toBe("600");
+    }
+  );
 
   it("sets the old log aside instead of deleting it and counts it", async () => {
     await appendAudit({ id: "e1" });

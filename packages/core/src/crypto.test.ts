@@ -6,6 +6,8 @@ import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { KeyProtector } from "./key-file.ts";
+
 const TMP_HOME = mkdtempSync(path.join(os.tmpdir(), "conch-core-crypto-"));
 
 vi.mock<typeof NodeOs>(import("node:os"), async () => {
@@ -22,6 +24,7 @@ const {
   decryptLine,
   encryptLine,
   resetCryptoCache,
+  setKeyProtectorLoader,
   setLegacyKeyLoader,
 } = await import("./crypto.ts");
 const { connectionsPath, keyPath } = await import("./paths.ts");
@@ -37,6 +40,9 @@ function b64encode(bytes: Uint8Array): string {
 
 // oxlint-disable-next-line require-await -- placeholder loader for tests
 const noLegacyKey = async (): Promise<string | null> => null;
+
+// oxlint-disable-next-line require-await -- a system that keeps the key as is
+const noProtector = async (): Promise<KeyProtector | null> => null;
 
 function decodeBase64ToBytes(s: string): Uint8Array {
   const decoded = atob(s);
@@ -56,6 +62,7 @@ function flipLastByte(bytes: Uint8Array): void {
 describe("crypto", () => {
   beforeEach(async () => {
     resetCryptoCache();
+    setKeyProtectorLoader(null);
     setLegacyKeyLoader(noLegacyKey);
     await fs.rm(appConfigDir(TMP_HOME), { force: true, recursive: true });
   });
@@ -79,12 +86,16 @@ describe("crypto", () => {
     await expect(decryptLine(b)).resolves.toBe("same input");
   });
 
-  it("writes the .key file with mode 0o600 on first encrypt", async () => {
-    await encryptLine("first");
-    const stat = await fs.stat(keyPath());
-    const permissionBits = stat.mode % 0o1000;
-    expect(permissionBits).toBe(0o600);
-  });
+  // Windows has no owner-only mode; the key is encrypted there instead.
+  it.skipIf(process.platform === "win32")(
+    "writes the .key file with mode 0o600 on first encrypt",
+    async () => {
+      await encryptLine("first");
+      const stat = await fs.stat(keyPath());
+      const permissionBits = stat.mode % 0o1000;
+      expect(permissionBits).toBe(0o600);
+    }
+  );
 
   it("does not rewrite the .key file on subsequent encrypts (cache reuse)", async () => {
     await encryptLine("first");
@@ -128,6 +139,7 @@ describe("crypto", () => {
   });
 
   it("migrates a valid legacy key from the keytar loader", async () => {
+    setKeyProtectorLoader(noProtector);
     const raw = new Uint8Array(32);
     crypto.getRandomValues(raw);
     const encoded = b64encode(raw);

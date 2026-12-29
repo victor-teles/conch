@@ -33,7 +33,7 @@ export const logDirFor = (
   localAppData?: string
 ): string => {
   if (platform !== "win32") {
-    return path.join(home, "Library/Logs/Conch");
+    return path.posix.join(home, "Library/Logs/Conch");
   }
   const { join } = path.win32;
   return join(localAppData || join(home, "AppData", "Local"), "Conch", "Logs");

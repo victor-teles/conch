@@ -90,7 +90,10 @@ export default defineConfig({
           ],
           globals: true,
           name: "unit",
-          setupFiles: ["./src/mainview/test/setup.ts"],
+          setupFiles: [
+            "./src/mainview/test/setup.ts",
+            "../../packages/core/src/test-setup.ts",
+          ],
         },
       },
       {
