@@ -2,6 +2,7 @@ import fs from "node:fs/promises";
 
 import type { RecordParser } from "./records.ts";
 
+import { isKeyUnavailable } from "./crypto-error.ts";
 import { decryptLine, encryptLine } from "./crypto.ts";
 import {
   atomicWrite,
@@ -55,6 +56,9 @@ const readStored = async (filePath: string): Promise<unknown> => {
   try {
     return JSON.parse(await decryptLine(content));
   } catch (error) {
+    if (isKeyUnavailable(error)) {
+      throw error;
+    }
     console.warn(`[mcp] ${filePath} is unreadable (${String(error)})`);
     return null;
   }

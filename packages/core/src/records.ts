@@ -1,5 +1,6 @@
 import fs from "node:fs/promises";
 
+import { isKeyUnavailable } from "./crypto-error.ts";
 import { decryptLine, encryptLine } from "./crypto.ts";
 import {
   atomicWrite,
@@ -45,6 +46,9 @@ export const readRecords = async (filePath: string): Promise<Identified[]> => {
     }
     return parsed.filter(hasId);
   } catch (error) {
+    if (isKeyUnavailable(error)) {
+      throw error;
+    }
     await quarantine(filePath, error);
     return [];
   }
