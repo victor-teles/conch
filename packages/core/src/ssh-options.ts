@@ -1,10 +1,10 @@
 import fs from "node:fs/promises";
-import path from "node:path";
 import { z } from "zod";
 
 import type { ConnectionParams, SshTunnelOptions } from "./types.ts";
 
 import { DbError } from "./error.ts";
+import { isAbsoluteFilePath } from "./windows-paths.ts";
 
 const MAX_IDENTITY_PATH_LENGTH = 4096;
 
@@ -26,8 +26,8 @@ export const SshTunnelOptionsSchema = z.strictObject({
   identityFile: z
     .string()
     .max(MAX_IDENTITY_PATH_LENGTH)
-    .regex(/^\/[^\n\r]*$/u)
-    .refine((value) => !value.includes("\u0000"))
+    .regex(/^[^\n\r]+$/u)
+    .refine((value) => !value.includes("\u0000") && isAbsoluteFilePath(value))
     .nullable()
     .optional(),
   port: z.number().int().min(1).max(65_535).nullable().optional(),
@@ -76,7 +76,7 @@ const identityError = (filePath: string, problem: string): DbError =>
   );
 
 export const assertIdentityFile = async (filePath: string): Promise<void> => {
-  if (!path.isAbsolute(filePath)) {
+  if (!isAbsoluteFilePath(filePath)) {
     throw identityError(filePath, "needs an absolute path");
   }
   const stats = await fs.stat(filePath).catch(() => null);

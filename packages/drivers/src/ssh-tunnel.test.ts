@@ -1,11 +1,12 @@
+import { DbError } from "@conch/core";
 import { setTimeout as delay } from "node:timers/promises";
 import { describe, expect, it } from "vitest";
 
 import type { TunnelDeps, TunnelProcess } from "./ssh-tunnel.ts";
 
+import { SSH_PATH } from "./ssh-path.ts";
 import {
   openTunnel,
-  SSH_PATH,
   sshArguments,
   TUNNEL_KILL_AFTER_MS,
   TUNNEL_OPEN_TIMEOUT_MS,
@@ -93,6 +94,7 @@ const harness = (probe: Probe): Harness => {
       spawned.push({ args, command });
       return child;
     },
+    sshPath: () => SSH_PATH,
   };
   return { child, clock, deps, spawned };
 };
@@ -216,6 +218,20 @@ describe("openTunnel", () => {
     await expect(
       openTunnel({ host: "-oProxyCommand=sh" }, TARGET, deps)
     ).rejects.toThrow("The SSH tunnel settings are not valid.");
+    expect(spawned).toHaveLength(0);
+  });
+
+  it("reports a missing OpenSSH client before it spawns anything", async () => {
+    const { deps, spawned } = harness(opensAtOnce);
+    const missing = new DbError("SSH_NOT_INSTALLED", "Install OpenSSH.");
+    await expect(
+      openTunnel({ host: "bastion" }, TARGET, {
+        ...deps,
+        sshPath: () => {
+          throw missing;
+        },
+      })
+    ).rejects.toBe(missing);
     expect(spawned).toHaveLength(0);
   });
 
