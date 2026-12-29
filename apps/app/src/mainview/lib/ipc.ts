@@ -344,17 +344,6 @@ export type {
   Visibility,
 };
 
-const IOS_UA_RE = /iPhone|iPad|iPod/i;
-const MAC_UA_RE = /Mac/i;
-
-export const isMacOS = (): boolean => {
-  if (typeof navigator === "undefined") {
-    return false;
-  }
-  const ua = navigator.userAgent;
-  return MAC_UA_RE.test(ua) && !IOS_UA_RE.test(ua);
-};
-
 interface AppRpcSchema {
   bun: RpcSchema;
   webview: { requests: Record<string, never>; messages: RpcSchema["messages"] };
@@ -458,7 +447,7 @@ const definedRpc = Electroview.defineRPC<AppRpcSchema>({
   maxRequestTime: Number.POSITIVE_INFINITY,
 });
 
-const isElectrobunHost = (): boolean => {
+export const isElectrobunHost = (): boolean => {
   if (typeof window === "undefined") {
     return false;
   }

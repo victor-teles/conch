@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 
+import { setPlatform } from "@/lib/platform";
 import { makeConnection } from "@/test/connection-fixture";
 import { mockLauncherIpc, renderWithConnections } from "@/test/launcher-ipc";
 import { makeRecent } from "@/test/widget-fixtures";
@@ -244,5 +245,58 @@ describe("row actions at the root", () => {
     await userEvent.keyboard("{Meta>}{Enter}{/Meta}");
     expect(ask.start).not.toHaveBeenCalled();
     expect(ask.startSql).not.toHaveBeenCalled();
+  });
+});
+
+describe("row actions on Windows", () => {
+  it("opens the menu with Ctrl+K and names every key", async () => {
+    setPlatform("windows");
+    const { input, screen } = await setup();
+    const footer = screen.getByRole("contentinfo");
+    await expect
+      .element(footer.getByLabelText("Ctrl K", { exact: true }))
+      .toBeVisible();
+    await expect
+      .element(footer.getByLabelText("Enter", { exact: true }))
+      .toBeVisible();
+    await userEvent.keyboard("{Meta>}k{/Meta}");
+    expect(screen.getByRole("menu").query()).toBeNull();
+    await userEvent.keyboard("{Control>}k{/Control}");
+    await expect
+      .element(screen.getByRole("menuitem", { name: /Remove from History/ }))
+      .toHaveTextContent("Remove from HistoryCtrlShiftX");
+    expect(document.body.textContent).not.toMatch(/[⌘⌥⌃⇧⌫↩↵]/u);
+    await userEvent.keyboard("{Control>}k{/Control}");
+    await expect.element(input).toHaveFocus();
+  });
+
+  it("runs the second action with Ctrl+Enter", async () => {
+    setPlatform("windows");
+    const { ask } = await setup();
+    await userEvent.keyboard("{Control>}{Enter}{/Control}");
+    expect(ask.start).not.toHaveBeenCalled();
+    expect(ask.startSql).toHaveBeenCalledOnce();
+  });
+
+  it("removes with Ctrl+Shift+X and never on cut", async () => {
+    setPlatform("windows");
+    const { deleteRecentAsk, input } = await setup();
+    await input.fill("revenue");
+    await userEvent.keyboard("{Control>}ax{/Control}");
+    expect(deleteRecentAsk).not.toHaveBeenCalled();
+    await input.fill("");
+    await userEvent.keyboard("{Control>}{Shift>}X{/Shift}{/Control}");
+    await expect
+      .poll(() => deleteRecentAsk.mock.calls)
+      .toStrictEqual([[{ askId: RECENT.id }]]);
+  });
+
+  it("no longer moves the selection with Ctrl+N", async () => {
+    setPlatform("windows");
+    const { screen } = await setup();
+    await userEvent.keyboard("{Control>}n{/Control}");
+    await expect
+      .element(screen.getByRole("option", { name: /Revenue for Europe/ }))
+      .toHaveAttribute("aria-selected", "true");
   });
 });

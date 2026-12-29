@@ -6,6 +6,7 @@ import { useCallback } from "react";
 
 import { Pressable } from "@/components/motion/pressable";
 import { Reveal } from "@/components/motion/reveal";
+import { platformCopy } from "@/lib/platform-copy";
 
 import type { AiSettingsFormModel } from "./use-ai-settings-form";
 
@@ -126,7 +127,7 @@ export function AiSettingsForm({ form, variant }: AiSettingsFormProps) {
       ) : null}
       {info.needsKey ? (
         <SettingRow
-          description="Encrypted on this Mac. Never shown again."
+          description={`Encrypted on ${platformCopy().thisComputer}. Never shown again.`}
           label="API key"
         >
           <AiKeyField

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { HotkeyOwner } from "./hotkey-setting.ts";
 import type { HotkeyChange } from "./launcher-hotkey.ts";
@@ -27,6 +27,10 @@ const ownerWith = (change: HotkeyChange) => {
 const ACCEPTED = { ok: true, registration: "system" } as const;
 
 describe("createHotkeySetting", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it("registers, saves and announces the shortcut in one spelling", async () => {
     const { held, owner } = ownerWith(ACCEPTED);
     const write = vi.fn(async () => {
@@ -48,6 +52,7 @@ describe("createHotkeySetting", () => {
   });
 
   it("refuses Spotlight's shortcut without touching the hotkey", async () => {
+    vi.spyOn(process, "platform", "get").mockReturnValue("darwin");
     const { owner } = ownerWith(ACCEPTED);
     const write = vi.fn();
     const setting = createHotkeySetting({

@@ -3,6 +3,7 @@ import type * as DuckdbApi from "@duckdb/node-api";
 import type * as NodeFs from "node:fs";
 
 import { DbError } from "@conch/core";
+import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const createMock = vi.hoisted(() => vi.fn());
@@ -25,9 +26,10 @@ vi.mock(import("node:fs"), async (importOriginal) => {
 const { DuckdbDriver, resolvePath } = await import("./driver.ts");
 const { DuckdbPool } = await import("./pool.ts");
 
+// Windows shares the instance that holds a file, so each test opens its own.
 const params = (overrides: Partial<ConnectionParams> = {}): ConnectionParams =>
   ({
-    database: "/tmp/db.duckdb",
+    database: `/tmp/${randomUUID()}.duckdb`,
     ...overrides,
   }) as ConnectionParams;
 

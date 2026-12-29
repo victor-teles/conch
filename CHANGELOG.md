@@ -35,6 +35,10 @@ The first release of Conch as a database launcher. Earlier versions (0.0.x, name
 - Send Feedback opens a GitHub issue with your version filled in, and Reveal Log finds the log to attach.
 - Asks use more of what a colleague would know: notes for the AI on each connection, table and column comments, the values of category columns such as `status` (off by default for Prod connections), and your saved SQL widgets as examples.
 
+### Windows beta
+
+- Conch runs on Windows (x64), with `Ctrl` where macOS uses `Cmd`. The installer is not signed yet, so Windows warns about an unknown publisher. Agents over MCP and `conch://` links are macOS only.
+
 ### Fixed since beta 1
 
 - Result tables show each value as the database holds it: large integers, codes such as `02134`, decimals and JSON in full, dates with their time, and `NULL` apart from empty text.
@@ -51,4 +55,4 @@ PostgreSQL, MySQL, SQLite, DuckDB, MongoDB and Redis. Microsoft SQL Server and C
 ### Removed
 
 - The tabbed workspace, the editor, the result grid and the chat panel.
-- Windows builds. Conch is macOS only for now.
+- Windows builds of the old app. The new Conch for Windows starts over as an unsigned beta.

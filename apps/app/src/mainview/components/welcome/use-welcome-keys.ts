@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent } from "react";
 
 import { matchesAccelerator } from "@/lib/accelerator";
+import { primaryKey } from "@/lib/key-press";
 
 // ↵ already means something to these, so it stays theirs.
 const OWNS_ENTER =
@@ -11,7 +12,7 @@ const targetMatches = (event: KeyboardEvent, selector: string): boolean =>
   event.target instanceof Element && event.target.closest(selector) !== null;
 
 const isBack = (event: KeyboardEvent): boolean =>
-  (event.metaKey && event.key === "[") ||
+  primaryKey(event) === "[" ||
   (event.altKey &&
     event.key === "ArrowLeft" &&
     !targetMatches(event, TEXT_FIELD));

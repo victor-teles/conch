@@ -9,7 +9,6 @@ import { homedir } from "node:os";
 import path from "node:path";
 import { formatWithOptions } from "node:util";
 
-const LOG_DIR = "Library/Logs/Conch";
 const MAX_BYTES = 1_000_000;
 const URL_PASSWORD = /(:\/\/[^\s:/@]*:)[^\s@]+@/g;
 const LEVELS = ["debug", "log", "info", "warn", "error"] as const;
@@ -28,7 +27,20 @@ export interface LogFileOptions {
   now?: () => Date;
 }
 
-const logDir = (): string => path.join(homedir(), LOG_DIR);
+export const logDirFor = (
+  platform: NodeJS.Platform,
+  home: string,
+  localAppData?: string
+): string => {
+  if (platform !== "win32") {
+    return path.posix.join(home, "Library/Logs/Conch");
+  }
+  const { join } = path.win32;
+  return join(localAppData || join(home, "AppData", "Local"), "Conch", "Logs");
+};
+
+const logDir = (): string =>
+  logDirFor(process.platform, homedir(), process.env.LOCALAPPDATA);
 const logFileIn = (dir: string): string => path.join(dir, "conch.log");
 
 export const logFilePath = (): string => logFileIn(logDir());
@@ -125,5 +137,4 @@ export const surviveUncaughtErrors = (source: ErrorSource): void => {
 
 export const startLogging = (): void => {
   mirrorConsole(console, createLogFile({ dir: logDir() }));
-  surviveUncaughtErrors(process);
 };

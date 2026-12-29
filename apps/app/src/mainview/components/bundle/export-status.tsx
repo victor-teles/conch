@@ -7,6 +7,7 @@ import { Pressable } from "@/components/motion/pressable";
 import { Reveal } from "@/components/motion/reveal";
 import { SwapText } from "@/components/motion/swap-text";
 import { DRAW, useMotionPreset } from "@/lib/motion";
+import { platformCopy } from "@/lib/platform-copy";
 
 import type { ExportOutcome } from "./use-export";
 
@@ -42,7 +43,7 @@ export function ExportStatus({ outcome, onReveal, ref }: ExportStatusProps) {
             className="rounded-[6px] px-1.5 py-0.5 type-meta text-panel-muted underline-offset-2 hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
             onClick={onReveal}
           >
-            Show in Finder
+            {`Show in ${platformCopy().fileManager}`}
           </Pressable>
         </Reveal>
       ) : null}

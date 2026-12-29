@@ -162,7 +162,8 @@ const exchange = async (
 const helloLine = (token = TOKEN, v = 1) =>
   `${JSON.stringify({ conch: "hello", token, v })}\n`;
 
-describe("socket listener", () => {
+// The agent server is off on Windows: it needs a private Unix socket.
+describe.skipIf(process.platform === "win32")("socket listener", () => {
   afterEach(cleanUp);
 
   it("creates a private socket in a private directory", async () => {

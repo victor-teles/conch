@@ -127,7 +127,8 @@ const exists = async (file: string): Promise<boolean> => {
   }
 };
 
-describe("createMcpServerHost", () => {
+// The agent server is off on Windows: it needs a private Unix socket.
+describe.skipIf(process.platform === "win32")("createMcpServerHost", () => {
   afterEach(cleanUp);
 
   it("has no socket while agents are off", async () => {
@@ -249,6 +250,15 @@ describe("createMcpServerHost", () => {
       listening: false,
       startError: "Agents (MCP) works on macOS only for now.",
     });
+  });
+
+  it("copies no setup that could not work off macOS", async () => {
+    const { host, writeClipboard } = setup({ supported: false });
+    await expect(host.copyClientConfig("json")).rejects.toMatchObject({
+      code: "MCP_UNSUPPORTED",
+      message: "Agents (MCP) works on macOS only for now.",
+    });
+    expect(writeClipboard).not.toHaveBeenCalled();
   });
 
   it("lists and clears the audit log", async () => {

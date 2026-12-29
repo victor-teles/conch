@@ -12,6 +12,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { useArmedConfirm } from "@/hooks/use-armed-confirm";
 import { useMotionPreset } from "@/lib/motion";
+import { platformCopy } from "@/lib/platform-copy";
 
 import { editableValues, useWatchForm } from "./use-watch-form";
 import { useWatchHotkeys } from "./use-watch-hotkeys";
@@ -54,6 +55,7 @@ export function WatchPanel({
   onDone,
 }: WatchPanelProps) {
   const { soft, reduced } = useMotionPreset();
+  const copy = platformCopy();
   const { remove } = useWatches();
   const form = useWatchForm({ onSaved: onDone, watch, widget });
   const { dispatch, state, submit } = form;
@@ -120,14 +122,14 @@ export function WatchPanel({
         <SettingRow
           description={
             kpi
-              ? "Its value sits next to the menu bar icon. One widget at a time."
-              : "Only KPI widgets can show in the menu bar."
+              ? `${copy.trayValue} One widget at a time.`
+              : `Only KPI widgets can show in the ${copy.tray}.`
           }
-          label="Show in menu bar"
+          label={`Show in ${copy.tray}`}
         >
           {kpi ? (
             <Checkbox
-              aria-label="Show in menu bar"
+              aria-label={`Show in ${copy.tray}`}
               checked={state.menuBar}
               onCheckedChange={handleMenuBar}
             />

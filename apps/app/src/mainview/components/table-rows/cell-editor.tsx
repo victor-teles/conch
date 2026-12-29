@@ -2,6 +2,8 @@ import type { ChangeEvent, KeyboardEvent } from "react";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { primaryKey } from "@/lib/key-press";
+
 import { keepLineBreaks } from "./cell-text";
 
 const MAX_LINES = 8;
@@ -20,7 +22,7 @@ const exitFor = (event: KeyboardEvent): EditorExit | null => {
   if (event.key === "Tab") {
     return event.shiftKey ? "previous" : "next";
   }
-  if (event.metaKey && event.key === "s") {
+  if (primaryKey(event) === "s") {
     return "save";
   }
   // ⇧↵ and ⌥↵ add a line.

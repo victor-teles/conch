@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import type { PinnedStatus, TrayStatus } from "./tray-status.ts";
@@ -6,7 +7,10 @@ import {
   EMPTY_TRAY_STATUS,
   TRAY_ACTIONS,
   trayActionOf,
+  trayIcon,
+  trayLabel,
   trayMenu,
+  trayMenuFor,
   trayTitle,
 } from "./tray-status.ts";
 
@@ -59,6 +63,48 @@ describe("trayTitle", () => {
         status({ pinned: pinned({ display: null, lastSuccessAt: null }) })
       )
     ).toBe("—");
+  });
+});
+
+describe("the tray on each system", () => {
+  const assetOf = (image: string): Buffer =>
+    readFileSync(image.replace("views://", ""));
+
+  it("keeps the template image and the bare value on macOS", () => {
+    expect(trayIcon("darwin")).toStrictEqual({
+      active: "views://assets/tray-active-template.png",
+      idle: "views://assets/tray-template.png",
+      size: 18,
+      template: true,
+    });
+    expect(trayLabel(status(), "darwin")).toBe("");
+    expect(trayLabel(status({ pinned: pinned() }), "darwin")).toBe("$12.4k");
+  });
+
+  it("names the app in the Windows tooltip", () => {
+    expect(trayLabel(status(), "win32")).toBe("Conch");
+    expect(trayLabel(status({ pinned: pinned() }), "win32")).toBe(
+      "Conch · $12.4k"
+    );
+  });
+
+  it("ships a Windows icon with a frame of the size it asks for", () => {
+    const { idle, size, template } = trayIcon("win32");
+    const file = assetOf(idle);
+    expect(template).toBeFalsy();
+    expect([file.readUInt16LE(0), file.readUInt16LE(2)]).toStrictEqual([0, 1]);
+    const widths = Array.from({ length: file.readUInt16LE(4) }, (_, index) =>
+      file.readUInt8(6 + index * 16)
+    );
+    expect(widths).toContain(16);
+    expect(widths).toContain(size);
+  });
+
+  it("keeps an ampersand in a Windows menu readable", () => {
+    const menu = trayMenu(status({ pinned: pinned({ widgetName: "R&D" }) }));
+    expect(labels(trayMenuFor(menu, "win32"))).toContain("Open R&&D");
+    expect(labels(trayMenuFor(menu, "win32"))).toContain("—");
+    expect(trayMenuFor(menu, "darwin")).toBe(menu);
   });
 });
 

@@ -3,6 +3,7 @@ import type { Pointer } from "bun:ffi";
 import { CString, dlopen, FFIType, linkSymbols } from "bun:ffi";
 
 import { cString, symbolAddress } from "./native-symbols.ts";
+import { openWindowsClipboardFormats } from "./windows-clipboard-native.ts";
 
 const LIBOBJC = "/usr/lib/libobjc.A.dylib";
 const APPKIT = "/System/Library/Frameworks/AppKit.framework/AppKit";
@@ -119,6 +120,9 @@ const typesOf = (runtime: Runtime, pasteboard: Pointer): string[] => {
 export const createPasteboardTypes = (
   pasteboardName: string | null = null
 ): (() => string[] | null) => {
+  if (process.platform === "win32") {
+    return openWindowsClipboardFormats();
+  }
   if (process.platform !== "darwin") {
     return () => null;
   }

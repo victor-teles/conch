@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   createLogFile,
+  logDirFor,
   logLine,
   mirrorConsole,
   surviveUncaughtErrors,
@@ -31,7 +32,7 @@ describe("log file", () => {
     rmSync(dir, { force: true, recursive: true });
   });
 
-  it("appends timed lines to a file only its owner can read", () => {
+  it("appends timed lines", () => {
     const log = createLogFile({ dir: path.join(dir, "Logs"), now: () => AT });
     log.write("info", ["[link]", { route: "ask" }]);
     log.write("error", ["failed"]);
@@ -39,8 +40,17 @@ describe("log file", () => {
     expect(readFileSync(log.path, "utf8")).toBe(
       "2026-12-22T10:00:00.000Z info [link] { route: 'ask' }\n2026-12-22T10:00:00.000Z error failed\n"
     );
-    expect(statSync(log.path).mode % 0o1000).toBe(0o600);
   });
+
+  // Windows has no owner-only mode; %LOCALAPPDATA% is already private.
+  it.skipIf(process.platform === "win32")(
+    "creates a file only its owner can read",
+    () => {
+      const log = createLogFile({ dir: path.join(dir, "Logs"), now: () => AT });
+      log.write("info", ["ready"]);
+      expect(statSync(log.path).mode % 0o1000).toBe(0o600);
+    }
+  );
 
   it("keeps one earlier file when the log is full", () => {
     const log = createLogFile({ dir, maxBytes: 80, now: () => AT });
@@ -109,5 +119,22 @@ describe("log file", () => {
       ["[crash] unhandled rejection", error],
     ]);
     print.mockRestore();
+  });
+});
+
+describe("logDirFor", () => {
+  it("uses the Logs folder of the Mac", () => {
+    expect(logDirFor("darwin", "/Users/ana")).toBe(
+      "/Users/ana/Library/Logs/Conch"
+    );
+  });
+
+  it("uses the local app data folder on Windows", () => {
+    expect(
+      logDirFor("win32", String.raw`C:\Users\ana`, String.raw`D:\Local`)
+    ).toBe(String.raw`D:\Local\Conch\Logs`);
+    expect(logDirFor("win32", String.raw`C:\Users\ana`)).toBe(
+      String.raw`C:\Users\ana\AppData\Local\Conch\Logs`
+    );
   });
 });

@@ -22,7 +22,7 @@ vi.mock<typeof NodeOs>(import("node:os"), async () => {
   };
 });
 
-const { decryptLine, miniAppsPath } = await import("@conch/core");
+const { appDir, decryptLine, miniAppsPath } = await import("@conch/core");
 const { createActionService } = await import("./action-service.ts");
 const { createRunCache } = await import("./run-cache.ts");
 const {
@@ -307,10 +307,7 @@ const savedDesk = (env: ReturnType<typeof setup>) =>
 
 describe("mini-app service", () => {
   beforeEach(async () => {
-    await fs.rm(path.join(TMP_HOME, ".config"), {
-      force: true,
-      recursive: true,
-    });
+    await fs.rm(appDir(), { force: true, recursive: true });
   });
 
   afterAll(async () => {

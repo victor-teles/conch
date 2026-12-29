@@ -1,5 +1,7 @@
 import type { KeyboardEvent } from "react";
 
+import { hasPrimary, isRemoveShortcut, primaryKey } from "@/lib/key-press";
+
 import type { ThemeActionId } from "./theme-actions";
 
 interface UseThemesHotkeysOptions {
@@ -10,20 +12,20 @@ interface UseThemesHotkeysOptions {
 
 const STEPS: Partial<Record<string, number>> = { ArrowDown: 1, ArrowUp: -1 };
 
-const META_ACTIONS: Partial<Record<string, ThemeActionId>> = {
+const PRIMARY_ACTIONS: Partial<Record<string, ThemeActionId>> = {
   e: "edit",
   n: "new",
   o: "import",
 };
 
 const actionOf = (event: KeyboardEvent): ThemeActionId | null => {
-  if (event.key === "Enter" && !event.metaKey) {
+  if (event.key === "Enter" && !hasPrimary(event)) {
     return "use";
   }
-  if (event.ctrlKey && event.key === "x") {
+  if (isRemoveShortcut(event)) {
     return "delete";
   }
-  return event.metaKey ? (META_ACTIONS[event.key] ?? null) : null;
+  return PRIMARY_ACTIONS[primaryKey(event) ?? ""] ?? null;
 };
 
 export const useThemesHotkeys =
@@ -35,7 +37,7 @@ export const useThemesHotkeys =
       move(step);
       return;
     }
-    if (event.metaKey && event.key === "k") {
+    if (primaryKey(event) === "k") {
       event.preventDefault();
       openMenu();
       return;

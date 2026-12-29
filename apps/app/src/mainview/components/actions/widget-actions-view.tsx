@@ -12,6 +12,8 @@ import { useListSelection } from "@/components/launcher/use-list-selection";
 import { ViewHeader } from "@/components/launcher/view-header";
 import { useArmedConfirm } from "@/hooks/use-armed-confirm";
 import { deleteAction } from "@/lib/ipc";
+import { keyText } from "@/lib/key-labels";
+import { isRemoveShortcut } from "@/lib/key-press";
 import { cn } from "@/lib/utils";
 
 import { EFFECT_ICONS } from "./action-menu-items";
@@ -85,7 +87,7 @@ export function WidgetActionsView({
       } else if (event.key === "Enter" && selected) {
         event.preventDefault();
         edit(selected.id);
-      } else if (event.key === "x" && event.ctrlKey) {
+      } else if (isRemoveShortcut(event)) {
         event.preventDefault();
         remove();
       }
@@ -99,7 +101,7 @@ export function WidgetActionsView({
       <LauncherScrollArea className="flex-1">
         {items.length === 0 ? (
           <p className="px-4 py-6 type-body text-panel-muted" role="status">
-            No actions yet. Add one from the widget&rsquo;s ⌘K menu.
+            {keyText("No actions yet. Add one from the widget’s ⌘K menu.")}
           </p>
         ) : (
           <div
@@ -133,7 +135,9 @@ export function WidgetActionsView({
                     )}
                   />
                   <span className="relative min-w-0 flex-1 truncate type-body text-foreground">
-                    {doomed ? "Press ⌃X again to delete" : item.action.label}
+                    {doomed
+                      ? keyText("Press ⌃X again to delete")
+                      : item.action.label}
                   </span>
                   <span className="relative max-w-[55%] truncate type-meta text-panel-muted">
                     {item.subtitle}

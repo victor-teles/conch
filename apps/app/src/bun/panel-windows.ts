@@ -1,5 +1,5 @@
 import { boardFramesPath } from "@conch/core";
-import { BrowserWindow, Screen } from "electrobun/main";
+import { BrowserWindow, PATHS, Screen } from "electrobun/main";
 import fs from "node:fs/promises";
 import path from "node:path";
 
@@ -7,13 +7,15 @@ import type { BoardFrames } from "./board-frames.ts";
 import type { FocusState } from "./focus-policy.ts";
 import type { PanelRef } from "./panel-ref.ts";
 import type { AppRpc } from "./rpc.ts";
+import type { WindowsDesktop } from "./windows-desktop.ts";
 
 import { parseBoardFrames, restoredBoardFrame } from "./board-frames.ts";
 import { centeredFrame, workAreaForPoint } from "./launcher-geometry.ts";
+import { panelTitleBarStyle, welcomeWindowSize } from "./panel-chrome.ts";
 import { panelUrl, windowKey } from "./panel-ref.ts";
+import { setUpWindowsPanel } from "./windows-panel.ts";
 
 const SAVE_FRAMES_AFTER_MS = 600;
-export const WELCOME_WINDOW_SIZE = { height: 560, width: 640 } as const;
 
 interface OpenPanel {
   window: BrowserWindow;
@@ -23,6 +25,8 @@ interface OpenPanel {
 interface PanelWindowsDeps {
   baseUrl: string;
   createRpc(ref: PanelRef): AppRpc;
+  // Null away from Windows.
+  desktop: WindowsDesktop | null;
   now(): number;
   releaseRpc(rpc: AppRpc): void;
   onClosed(ref: PanelRef): void;
@@ -52,6 +56,7 @@ const remembersFrame = (ref: PanelRef): boolean => ref.kind !== "welcome";
 export const createPanelWindows = ({
   baseUrl,
   createRpc,
+  desktop,
   releaseRpc,
   now,
   onClosed,
@@ -106,14 +111,20 @@ export const createPanelWindows = ({
     const window = new BrowserWindow({
       frame: remembersFrame(ref)
         ? restoredBoardFrame(frames[key], areas, current)
-        : centeredFrame(current, WELCOME_WINDOW_SIZE),
+        : centeredFrame(current, welcomeWindowSize()),
       rpc,
       styleMask: remembersFrame(ref) ? {} : { Resizable: false },
       title,
-      titleBarStyle: "hiddenInset",
+      titleBarStyle: panelTitleBarStyle(),
       url: panelUrl(baseUrl, ref),
     });
     open.set(key, { rpc, window });
+    if (desktop) {
+      setUpWindowsPanel(window, desktop, {
+        iconPath: path.join(PATHS.RESOURCES_FOLDER, "app.ico"),
+        isFixedSize: !remembersFrame(ref),
+      });
+    }
     window.on("focus", () => {
       focusedKey = key;
     });

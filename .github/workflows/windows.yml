@@ -1,0 +1,209 @@
+name: Windows build
+
+on:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      version:
+        description: Version to stamp into the build, from the release tag
+        required: true
+        type: string
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/windows.yml"
+      - "bun.lock"
+      - "apps/app/**"
+      - "packages/**"
+
+# Not github.workflow: in a release that is the caller's name, and its group
+# would cancel the release itself.
+concurrency:
+  group: windows-build-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  test-windows:
+    name: Test on Windows
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.4"
+
+      - name: Cache Electrobun toolchain
+        uses: actions/cache@v4
+        with:
+          path: ~/.hutch
+          key: hutch-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('bun.lock') }}
+
+      - name: Install dependencies
+        id: install
+        run: bun install --frozen-lockfile
+
+      - name: Key protection with real DPAPI
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        working-directory: packages/core
+        run: bun run test:windows
+
+      - name: Core
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        working-directory: packages/core
+        run: bun run test
+
+      - name: Drivers
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        working-directory: packages/drivers
+        run: bun run test
+
+      - name: DuckDB driver
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        working-directory: packages/drivers-duckdb
+        run: bun run test
+
+      - name: App, bun side
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        working-directory: apps/app
+        run: bunx vitest run --project unit src/bun
+
+      - name: App, code that needs bun itself
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        working-directory: apps/app
+        run: bun run test:bun
+
+  build-windows:
+    name: Build Windows (x64, unsigned)
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.4"
+
+      - name: Cache Electrobun toolchain
+        uses: actions/cache@v4
+        with:
+          path: ~/.hutch
+          key: hutch-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('bun.lock') }}
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Stamp the release version
+        if: inputs.version != ''
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          sed -i "s/version: \"[^\"]*\"/version: \"$VERSION\"/" apps/app/electrobun.config.ts
+
+      - name: Build workspace packages
+        run: bun run build
+
+      - name: Build Electrobun app
+        working-directory: apps/app
+        run: |
+          bun run desktop:package
+          bunx electrobun build --env=canary
+
+      - name: Check the build output
+        id: output
+        working-directory: apps/app/artifacts
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          ls -la
+          INSTALLERS=(canary-win-x64-*-Setup-canary.zip)
+          BUNDLES=(canary-win-x64-*.tar.zst)
+          MANIFESTS=(canary-win-x64-update*.json)
+          if [ "${#INSTALLERS[@]}" -ne 1 ]; then
+            echo "::error::Expected one Windows x64 installer zip in apps/app/artifacts, found ${#INSTALLERS[@]}"
+            exit 1
+          fi
+          if [ "${#BUNDLES[@]}" -ne 1 ] || [ "${#MANIFESTS[@]}" -eq 0 ]; then
+            echo "::error::The build produced no update bundle or manifest"
+            exit 1
+          fi
+          VERSION=$(sed -n 's/^ *version: "\([^"]*\)".*/\1/p' ../electrobun.config.ts)
+          if [ -z "$VERSION" ]; then
+            echo "::error::No app version found in electrobun.config.ts"
+            exit 1
+          fi
+          {
+            echo "installer=${INSTALLERS[0]}"
+            echo "bundle=${BUNDLES[0]}"
+            echo "version=${VERSION}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Check the native files in the app
+        working-directory: apps/app/artifacts
+        env:
+          BUNDLE: ${{ steps.output.outputs.bundle }}
+        run: |
+          set -euo pipefail
+          FILES=$(zstd -dc "$BUNDLE" | tar -tf - | tr '\\' '/' | grep -v '/views/')
+          echo "$FILES"
+          for NAME in index.js duckdb.dll polyglot_sql_wasm_bg.wasm mcp-bridge.js; do
+            if ! grep -q "/app/bun/${NAME}\$" <<< "$FILES"; then
+              echo "::error::${NAME} is missing next to the bun bundle"
+              exit 1
+            fi
+          done
+
+      - name: Upload the installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: Conch_${{ steps.output.outputs.version }}_windows_x64_unsigned
+          path: apps/app/artifacts/${{ steps.output.outputs.installer }}
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Start the app and use it
+        shell: pwsh
+        timeout-minutes: 12
+        working-directory: apps/app
+        env:
+          BUNDLE: ${{ steps.output.outputs.bundle }}
+          INSTALLER: ${{ steps.output.outputs.installer }}
+        run: >-
+          ./scripts/windows-smoke/run.ps1
+          -Bundle "$PWD/artifacts/$env:BUNDLE"
+          -InstallerZip "$PWD/artifacts/$env:INSTALLER"
+          -OutDir "$PWD/smoke-results"
+
+      # Last, so a release only finds these files after the app has been used.
+      - name: Hand the files to the release
+        if: inputs.version != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-release
+          path: |
+            apps/app/artifacts/canary-win-x64-*
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 1
+
+      # The log and screenshots only: never the key or the encrypted files.
+      - name: Upload the smoke test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-smoke
+          path: |
+            apps/app/smoke-results/*.log
+            apps/app/smoke-results/*.json
+            apps/app/smoke-results/*.png
+          if-no-files-found: warn
+          retention-days: 14

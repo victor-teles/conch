@@ -14,7 +14,7 @@ Only the latest release gets security fixes while Conch is in beta.
 
 1. **Questions and widgets never change your data.** SQL written by the AI, by a local agent or by an imported file runs read-only.
 2. **A write only runs when you confirm it.** Changes from the SQL editor, row edits and write actions are off for every connection until you switch them on, and nothing is saved before Conch has shown you the exact call and you confirmed it.
-3. **Your credentials stay on your Mac.** They are encrypted on disk, and the AI and local agents never receive them.
+3. **Your credentials stay on your computer.** They are encrypted on disk, and the AI and local agents never receive them.
 4. **Agents reach only what you expose.** The MCP server is off by default, exposes no connection until you choose one, and takes no SQL from an agent.
 
 ## How they are kept
@@ -24,13 +24,13 @@ Only the latest release gets security fixes while Conch is in beta.
 - **Writes go through one path.** A write is compiled in the bun process, tied to a single-use token that expires after two minutes, checked against a write guard, run in a transaction with a row limit, and recorded in a hash-chained log you can read in Activity.
 - **Row edits take the same path.** The window names a row by its place on a page the bun process holds and sends only the new values. The bun process writes the SQL, checks that each row still matches what you saw, and rolls the whole save back unless every statement changes exactly one row.
 - **The SQL editor holds changes in a transaction.** A statement that only reads runs read-only. The first one that changes something opens a transaction, and only a commit you confirm saves it. A statement that fails is undone on its own, and the transaction is rolled back when you leave the editor, when the connection closes and after 10 minutes without a statement. A statement the database can't undo, such as `VACUUM` or most MySQL schema changes, runs alone after its own confirmation. Commits are recorded in Activity.
-- **Storage.** `~/.config/conch` holds connections, the AI key and saved work, encrypted with AES-GCM. The key file is readable by your user only.
-- **SSH tunnels.** Conch starts `/usr/bin/ssh` with an argument list, never a shell, and checks every value it passes (host, user, port, identity file) so none can be read as an option. It runs ssh with `BatchMode=yes` and `StrictHostKeyChecking=yes`, so it never accepts an unknown host key, never prompts, and never writes to `~/.ssh`. It does not read your private keys; ssh and your agent do. The tunnel listens on `127.0.0.1` only and stops when Conch disconnects or quits. Changing a connection's tunnel turns off its write permission, as changing its host does.
+- **Storage.** `~/.config/conch` holds connections, the AI key and saved work, encrypted with AES-GCM. The key file is readable by your user only. On Windows the folder is `%LOCALAPPDATA%\Conch`, and the key is itself encrypted with the Windows Data Protection API for your Windows account, because file modes do not restrict access there. If Windows can't unlock the key, Conch says so and leaves the key and the data as they are.
+- **SSH tunnels.** Conch starts `/usr/bin/ssh` (on Windows, the OpenSSH client in `System32\OpenSSH`, never an `ssh` found elsewhere) with an argument list, never a shell, and checks every value it passes (host, user, port, identity file) so none can be read as an option. It runs ssh with `BatchMode=yes` and `StrictHostKeyChecking=yes`, so it never accepts an unknown host key, never prompts, and never writes to `~/.ssh`. It does not read your private keys; ssh and your agent do. The tunnel listens on `127.0.0.1` only and stops when Conch disconnects or quits. Changing a connection's tunnel turns off its write permission, as changing its host does.
 - **Agents.** The MCP server listens on a Unix socket in a private directory, never on a network port. Each client presents a token, every call is checked against what you exposed, results are capped and can be redacted, and errors have host names, users and passwords removed.
 
 ## Out of scope
 
-- Other software running as your macOS user. It can already read your files, including `~/.config/conch`.
+- Other software running as your user. It can already read your files, including `~/.config/conch`, and on Windows it can ask Windows to unlock the key as Conch does.
 - SQL you type yourself. With `>` it still runs read-only; in the SQL editor it can change what you confirm.
 - Data you chose to expose to an agent.
 

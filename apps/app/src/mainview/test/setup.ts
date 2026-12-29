@@ -2,6 +2,8 @@ import type * as ElectrobunView from "electrobun/view";
 
 import { afterEach, vi } from "vitest";
 
+import { setPlatform } from "@/lib/platform";
+
 import {
   ipcHandlerRegistry,
   ipcMessageHandlers,
@@ -58,8 +60,13 @@ vi.mock<typeof ElectrobunView>(import("electrobun/view"), () => {
   return { Electroview } as unknown as typeof ElectrobunView;
 });
 
+// CI runs on Linux; tests that need another platform set it themselves.
+// oxlint-disable-next-line jest/require-hook -- vitest setup file
+setPlatform("mac");
+
 // oxlint-disable-next-line jest/require-top-level-describe
 afterEach(() => {
+  setPlatform("mac");
   resetIpcHandlers();
   if (typeof localStorage !== "undefined") {
     localStorage.clear();

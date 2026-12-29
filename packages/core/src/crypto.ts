@@ -1,14 +1,18 @@
 import fs from "node:fs/promises";
-import path from "node:path";
 
-import { connectionsPath, keyPath } from "./paths.ts";
+import type { KeyProtector } from "./key-file.ts";
+
+import { b64decode, b64encode } from "./base64.ts";
+import { CryptoError } from "./crypto-error.ts";
+import { KEY_LEN, readKeyFile, writeKeyFile } from "./key-file.ts";
+import { connectionsPath } from "./paths.ts";
+
+export { CryptoError } from "./crypto-error.ts";
+export type { KeyProtector } from "./key-file.ts";
 
 const LEGACY_KEYRING_SERVICE = "oh-my-query";
 const LEGACY_KEYRING_USER = "history-encryption-key";
-const KEY_LEN = 32;
 const NONCE_LEN = 12;
-const KEY_FILE_MODE = 0o600;
-const KEY_DIR_MODE = 0o700;
 
 let cachedKey: CryptoKey | null = null;
 let initInFlight: Promise<CryptoKey> | null = null;
@@ -28,37 +32,6 @@ function importKey(raw: Uint8Array): Promise<CryptoKey> {
   );
 }
 
-async function readKeyFile(): Promise<Uint8Array | null> {
-  let content: string;
-  try {
-    content = await fs.readFile(keyPath(), "utf8");
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-      return null;
-    }
-    throw new CryptoError(
-      "KEY_READ_FAILED",
-      `failed to read key file: ${(error as Error).message}`
-    );
-  }
-  try {
-    return b64decode(content.trim());
-  } catch {
-    throw new CryptoError(
-      "BASE64_DECODE_FAILED",
-      "key file base64 decode failed"
-    );
-  }
-}
-
-async function writeKeyFile(raw: Uint8Array): Promise<void> {
-  const file = keyPath();
-  await fs.mkdir(path.dirname(file), { mode: KEY_DIR_MODE, recursive: true });
-  const tmp = `${file}.tmp`;
-  await fs.writeFile(tmp, b64encode(raw), { mode: KEY_FILE_MODE });
-  await fs.rename(tmp, file);
-}
-
 type LegacyKeyLoader = () => Promise<string | null>;
 
 let legacyKeyLoader: LegacyKeyLoader | null = null;
@@ -67,9 +40,44 @@ export function setLegacyKeyLoader(loader: LegacyKeyLoader | null): void {
   legacyKeyLoader = loader;
 }
 
+// The keyring held keys only before the key file existed, and no build for
+// Windows is that old.
 async function defaultLegacyKeyLoader(): Promise<string | null> {
+  if (process.platform === "win32") {
+    return null;
+  }
   const keytar = await import("keytar");
   return keytar.getPassword(LEGACY_KEYRING_SERVICE, LEGACY_KEYRING_USER);
+}
+
+type KeyProtectorLoader = () => Promise<KeyProtector | null>;
+
+let keyProtectorLoader: KeyProtectorLoader | null = null;
+
+export function setKeyProtectorLoader(loader: KeyProtectorLoader | null): void {
+  keyProtectorLoader = loader;
+}
+
+// File modes don't restrict access on Windows, so the key is encrypted for the
+// current account there. Elsewhere it is a plain file with mode 0600.
+async function defaultKeyProtectorLoader(): Promise<KeyProtector | null> {
+  if (process.platform !== "win32") {
+    return null;
+  }
+  const { createDpapiProtector } = await import("./dpapi.ts");
+  return createDpapiProtector();
+}
+
+async function loadKeyProtector(): Promise<KeyProtector | null> {
+  const loader = keyProtectorLoader ?? defaultKeyProtectorLoader;
+  try {
+    return await loader();
+  } catch {
+    throw new CryptoError(
+      "KEY_PROTECTION_UNAVAILABLE",
+      "Windows data protection is not available, so the encryption key can't be used."
+    );
+  }
 }
 
 async function migrateFromKeytar(): Promise<Uint8Array | null> {
@@ -103,16 +111,25 @@ async function hasExistingEncryptedConnections(): Promise<boolean> {
   return !(trimmed.startsWith("[") || trimmed.startsWith("{"));
 }
 
+async function importAndWipe(raw: Uint8Array): Promise<CryptoKey> {
+  try {
+    return await importKey(raw);
+  } finally {
+    raw.fill(0);
+  }
+}
+
 async function loadOrCreateKey(): Promise<CryptoKey> {
-  const existing = await readKeyFile();
+  const protector = await loadKeyProtector();
+  const existing = await readKeyFile(protector);
   if (existing) {
-    return importKey(existing);
+    return importAndWipe(existing);
   }
 
   const migrated = await migrateFromKeytar();
   if (migrated) {
-    await writeKeyFile(migrated);
-    return importKey(migrated);
+    await writeKeyFile(migrated, protector);
+    return importAndWipe(migrated);
   }
 
   if (await hasExistingEncryptedConnections()) {
@@ -124,8 +141,8 @@ async function loadOrCreateKey(): Promise<CryptoKey> {
 
   const fresh = new Uint8Array(KEY_LEN);
   crypto.getRandomValues(fresh);
-  await writeKeyFile(fresh);
-  return importKey(fresh);
+  await writeKeyFile(fresh, protector);
+  return importAndWipe(fresh);
 }
 
 function getKey(): Promise<CryptoKey> {
@@ -191,33 +208,7 @@ export async function decryptLine(encoded: string): Promise<string> {
   return new TextDecoder().decode(plain);
 }
 
-export class CryptoError extends Error {
-  readonly code: string;
-  constructor(code: string, message: string) {
-    super(message);
-    this.name = "CryptoError";
-    this.code = code;
-  }
-}
-
 export function resetCryptoCache(): void {
   cachedKey = null;
   initInFlight = null;
-}
-
-function b64encode(bytes: Uint8Array): string {
-  let bin = "";
-  for (const byte of bytes) {
-    bin += String.fromCodePoint(byte);
-  }
-  return btoa(bin);
-}
-
-function b64decode(s: string): Uint8Array {
-  const bin = atob(s);
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i += 1) {
-    out[i] = bin.codePointAt(i) ?? 0;
-  }
-  return out;
 }

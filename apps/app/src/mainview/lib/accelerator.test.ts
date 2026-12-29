@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { KeyChord } from "./accelerator";
 
 import { matchesAccelerator } from "./accelerator";
+import { setPlatform } from "./platform";
 
 const chord = (code: string, modifiers: Partial<KeyChord> = {}): KeyChord => ({
   altKey: false,
@@ -43,5 +44,20 @@ describe("matchesAccelerator", () => {
       matchesAccelerator(chord("Digit1", { ctrlKey: true }), "Ctrl+1")
     ).toBeTruthy();
     expect(matchesAccelerator(chord("KeyK"), "")).toBeFalsy();
+  });
+});
+
+describe("matchesAccelerator off macOS", () => {
+  it("reads CommandOrControl as Ctrl and Command as the Windows key", () => {
+    setPlatform("windows");
+    expect(
+      matchesAccelerator(chord("KeyK", { ctrlKey: true }), "CommandOrControl+K")
+    ).toBeTruthy();
+    expect(
+      matchesAccelerator(chord("KeyK", { metaKey: true }), "CommandOrControl+K")
+    ).toBeFalsy();
+    expect(
+      matchesAccelerator(chord("KeyK", { metaKey: true }), "Command+K")
+    ).toBeTruthy();
   });
 });

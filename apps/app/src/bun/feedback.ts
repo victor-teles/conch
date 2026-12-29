@@ -7,6 +7,23 @@ export interface BuildInfo {
   arch: string;
 }
 
+const WINDOWS_11_BUILD = 22_000;
+
+export const systemName = (
+  platform: NodeJS.Platform,
+  release: string
+): string => {
+  if (platform === "darwin") {
+    return `macOS (Darwin ${release})`;
+  }
+  if (platform !== "win32") {
+    return `${platform} ${release}`;
+  }
+  // Windows 11 still reports itself as 10.0; only the build tells them apart.
+  const build = Number(release.split(".")[2] ?? 0);
+  return `Windows ${build >= WINDOWS_11_BUILD ? "11" : "10"} (${release})`;
+};
+
 // Only the build and the machine are filled in: never a query, a row or a
 // connection, so the issue is safe to post in public as it opens.
 export const feedbackUrl = ({

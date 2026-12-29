@@ -2,6 +2,7 @@ import { motion } from "motion/react";
 
 import { Pressable } from "@/components/motion/pressable";
 import { Reveal } from "@/components/motion/reveal";
+import { keyText } from "@/lib/key-labels";
 import { useMotionPreset } from "@/lib/motion";
 
 const SKELETON_WIDTHS = [62, 48, 70];
@@ -64,7 +65,7 @@ export function HistoryEmpty() {
 export function HistoryScopeEmpty({ name }: { name: string }) {
   return (
     <HistoryMessage
-      detail="Choose All connections with ⌘P to see every ask."
+      detail={keyText("Choose All connections with ⌘P to see every ask.")}
       title={`No asks on ${name} yet.`}
     />
   );

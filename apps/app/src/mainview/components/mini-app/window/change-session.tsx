@@ -14,6 +14,7 @@ import { PanelRenderer } from "@/components/mini-app/panel-renderer";
 import { MiniAppReviewSheet } from "@/components/mini-app/review/mini-app-review-sheet";
 import { Pressable } from "@/components/motion/pressable";
 import { SwapText } from "@/components/motion/swap-text";
+import { keyText } from "@/lib/key-labels";
 
 import { useChangeSession } from "./use-change-session";
 import { useTargetNames } from "./use-target-names";
@@ -85,7 +86,9 @@ export function ChangeSession({
         </span>
         <span className="type-meta text-panel-muted" role="status">
           <SwapText
-            value={state.status === "failed" ? "Stopped" : state.detail}
+            value={
+              state.status === "failed" ? "Stopped" : keyText(state.detail)
+            }
           />
         </span>
         {ready ? (
@@ -93,14 +96,14 @@ export function ChangeSession({
             className="h-7 rounded-[7px] bg-primary px-2.5 type-meta text-primary-foreground"
             onClick={openReview}
           >
-            Review and Save ⌘S
+            {keyText("Review and Save ⌘S")}
           </Pressable>
         ) : null}
         <Pressable
           className="h-7 rounded-[7px] px-2.5 type-meta text-panel-muted hover:bg-row-hover hover:text-foreground"
           onClick={onDiscard}
         >
-          Discard · esc
+          {keyText("Discard · esc")}
         </Pressable>
       </div>
       <AnimatePresence>

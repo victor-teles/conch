@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { getErrorMessage } from "@/lib/error-message";
 import { getLoginItem, openLoginItemSettings, setLoginItem } from "@/lib/ipc";
+import { platformCopy } from "@/lib/platform-copy";
 
 export type LoginItemSetting =
   | { status: "loading" }
@@ -15,8 +16,8 @@ export type LoginItemSetting =
     }
   | { status: "error"; message: string };
 
-export const APPROVAL_NOTE =
-  "Allow Conch in System Settings → General → Login Items.";
+export const approvalNote = (): string =>
+  `Allow Conch in ${platformCopy().startupSettings}.`;
 export const UNAVAILABLE_NOTE = "Not available in this build of Conch.";
 
 export const isRegistered = (item: LoginItemStatus): boolean =>
@@ -42,7 +43,7 @@ export const openLoginItems = async () => {
   try {
     await openLoginItemSettings();
   } catch (error) {
-    console.error("[login-item] could not open System Settings", error);
+    console.error("[login-item] could not open the startup settings", error);
   }
 };
 

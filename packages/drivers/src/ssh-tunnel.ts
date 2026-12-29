@@ -7,7 +7,8 @@ import { once } from "node:events";
 import net from "node:net";
 import { setTimeout as delay } from "node:timers/promises";
 
-export const SSH_PATH = "/usr/bin/ssh";
+import { resolveSshPath } from "./ssh-path.ts";
+
 export const TUNNEL_OPEN_TIMEOUT_MS = 15_000;
 export const TUNNEL_KILL_AFTER_MS = 2000;
 const POLL_INTERVAL_MS = 100;
@@ -37,6 +38,7 @@ export interface TunnelProcess {
 }
 
 export interface TunnelDeps {
+  sshPath(): string;
   spawn(command: string, args: readonly string[]): TunnelProcess;
   pickFreePort(): Promise<number>;
   canConnect(port: number): Promise<boolean>;
@@ -174,6 +176,7 @@ const spawnSsh = (command: string, args: readonly string[]): TunnelProcess => {
     env: process.env,
     shell: false,
     stdio: ["ignore", "ignore", "pipe"],
+    windowsHide: true,
   });
   if (liveProcesses.size === 0) {
     process.once("exit", killLiveProcesses);
@@ -196,6 +199,7 @@ export const defaultTunnelDeps: TunnelDeps = {
     await delay(ms);
   },
   spawn: spawnSsh,
+  sshPath: () => resolveSshPath(),
 };
 
 const collectStderr = (child: TunnelProcess) => {
@@ -231,9 +235,10 @@ export const openTunnel = async (
   deps: TunnelDeps = defaultTunnelDeps
 ): Promise<Tunnel> => {
   const ssh = parseSshOptions(options);
+  const sshPath = deps.sshPath();
   const localPort = await deps.pickFreePort();
   const args = sshArguments(ssh, target, localPort);
-  const child = deps.spawn(SSH_PATH, args);
+  const child = deps.spawn(sshPath, args);
   const stderr = collectStderr(child);
   const exit: Exit = { done: false, spawnError: null };
   const closed = watchExit(child, exit);
@@ -255,7 +260,7 @@ export const openTunnel = async (
 
   const failure = (): DbError =>
     exit.spawnError
-      ? new DbError("SSH_FAILED", `Conch could not start ${SSH_PATH}.`)
+      ? new DbError("SSH_FAILED", `Conch could not start ${sshPath}.`)
       : tunnelFailure(stderr(), ssh.host);
 
   const deadline = deps.now() + TUNNEL_OPEN_TIMEOUT_MS;

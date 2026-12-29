@@ -4,6 +4,7 @@ import type { DatabaseConnection } from "@/lib/connections";
 
 import { filterConnections } from "@/components/launcher/connections/connection-search";
 import { isSqlDatabase } from "@/lib/connections";
+import { keyText } from "@/lib/key-labels";
 
 import type { RootItem, RootSection } from "./root-items";
 
@@ -90,7 +91,7 @@ export const modeView = ({
   }
   if (!input.sql) {
     return view([], {
-      text: `Type a read-only query. ↵ runs it on ${active.name}.`,
+      text: `${keyText("Type a read-only query. ↵ runs it on")} ${active.name}.`,
       tone: "hint",
     });
   }

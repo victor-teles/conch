@@ -7,6 +7,7 @@ import type { SourceTarget } from "@/lib/ipc";
 import { LauncherFooter } from "@/components/launcher/launcher-footer";
 import { SwapText } from "@/components/motion/swap-text";
 import { NameField } from "@/components/widgets/name-field";
+import { keyText } from "@/lib/key-labels";
 
 import { DraftHeader } from "./draft-header";
 import { DraftInputs } from "./draft-inputs";
@@ -68,7 +69,7 @@ export function SourceDraftView({ target, onRun }: SourceDraftViewProps) {
   });
 
   const footerStatus = saved
-    ? "Saved · ⌥↵ to run"
+    ? keyText("Saved · ⌥↵ to run")
     : (saveError ??
       draft.problem ??
       (target.type === "mcp" ? "MCP widget" : "HTTP widget"));

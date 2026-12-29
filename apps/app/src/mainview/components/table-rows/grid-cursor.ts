@@ -1,3 +1,7 @@
+import type { KeyPress } from "@/lib/key-press";
+
+import { hasPrimary } from "@/lib/key-press";
+
 export interface GridCell {
   row: number;
   column: number;
@@ -6,11 +10,6 @@ export interface GridCell {
 export interface GridSize {
   rows: number;
   columns: number;
-}
-
-interface GridKey {
-  key: string;
-  metaKey: boolean;
 }
 
 const PAGE = 10;
@@ -38,10 +37,10 @@ export const clampCell = (cell: GridCell, size: GridSize): GridCell => ({
 // Null when the key doesn't move the cursor.
 export const moveCell = (
   cell: GridCell,
-  { key, metaKey }: GridKey,
+  press: KeyPress,
   size: GridSize
 ): GridCell | null => {
-  const step = STEPS[key]?.(metaKey);
+  const step = STEPS[press.key]?.(hasPrimary(press));
   return step
     ? clampCell(
         { column: cell.column + step.column, row: cell.row + step.row },

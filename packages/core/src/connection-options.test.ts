@@ -1,7 +1,16 @@
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
 import type { ConnectionParams } from "./types.ts";
 
@@ -24,6 +33,7 @@ const params = (
   ...overrides,
 });
 
+const IDENTITY_FILE = path.resolve("/Users/me/.ssh/id_ed25519");
 const INVALID = "The SSH tunnel settings are not valid.";
 
 describe("ssh options", () => {
@@ -49,13 +59,13 @@ describe("ssh options", () => {
       expect(
         parseSshOptions({
           host: "bastion.example.com",
-          identityFile: "/Users/me/.ssh/id_ed25519",
+          identityFile: IDENTITY_FILE,
           port: 2222,
           user: "ec2-user",
         })
       ).toStrictEqual({
         host: "bastion.example.com",
-        identityFile: "/Users/me/.ssh/id_ed25519",
+        identityFile: IDENTITY_FILE,
         port: 2222,
         user: "ec2-user",
       });
@@ -80,6 +90,32 @@ describe("ssh options", () => {
     ])("rejects %s", (_label, value) => {
       expect(() => parseSshOptions(value)).toThrow(INVALID);
     });
+  });
+
+  describe("parseSshOptions on Windows", () => {
+    beforeEach(() => {
+      vi.spyOn(process, "platform", "get").mockReturnValue("win32");
+    });
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it("keeps an identity file with a drive letter", () => {
+      const identityFile = "C:\\Users\\me\\.ssh\\id_ed25519";
+      expect(
+        parseSshOptions({ host: "bastion", identityFile }).identityFile
+      ).toBe(identityFile);
+    });
+
+    it.each(["id_rsa", "-i", "\\keys\\id", "C:\\a\nb", "C:\\a\u0000b"])(
+      "rejects the identity file %j",
+      (identityFile) => {
+        expect(() => parseSshOptions({ host: "b", identityFile })).toThrow(
+          INVALID
+        );
+      }
+    );
   });
 
   describe("parseSshTunnel", () => {
@@ -142,7 +178,10 @@ describe("ssh options", () => {
       await expect(
         parseConnectionOptions(
           params({
-            ssh: { host: "bastion", identityFile: "/no/such/conch/key" },
+            ssh: {
+              host: "bastion",
+              identityFile: path.resolve("/no/such/conch/key"),
+            },
           })
         )
       ).rejects.toMatchObject({ code: "SSH_IDENTITY_INVALID" });

@@ -19,7 +19,8 @@ vi.mock<typeof NodeOs>(import("node:os"), async () => {
   };
 });
 
-const { configPath, getConfig, saveConfig } = await import("@conch/core");
+const { appDir, configPath, getConfig, saveConfig } =
+  await import("@conch/core");
 const {
   hasExperimentalData,
   readExperimental,
@@ -53,10 +54,7 @@ const savedConfig = async (): Promise<unknown> =>
 
 describe("launcher config: experimental features", () => {
   beforeEach(async () => {
-    await fs.rm(path.join(TMP_HOME, ".config"), {
-      force: true,
-      recursive: true,
-    });
+    await fs.rm(appDir(), { force: true, recursive: true });
     await saveConfig({ clipboardLookups: true });
   });
 

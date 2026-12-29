@@ -1,5 +1,7 @@
 import type { TableEditing, TablePage } from "@/lib/ipc";
 
+import { keyText } from "@/lib/key-labels";
+
 import type { TablePageState } from "./use-table-page";
 
 const countFormat = new Intl.NumberFormat("en-US");
@@ -37,7 +39,7 @@ export const tableStatus = ({
   discard,
 }: TableStatusInput): string => {
   if (discard) {
-    const key = discard === "leave" ? "Esc" : "⌘R";
+    const key = discard === "leave" ? "Esc" : keyText("⌘R");
     return `${unsavedLabel(unsaved)}. Press ${key} again to discard.`;
   }
   if (notice) {

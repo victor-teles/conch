@@ -3,6 +3,7 @@ import type { Theme, ThemeTokenName } from "@conch/rpc";
 import { CheckIcon } from "lucide-react";
 import { useLayoutEffect, useRef } from "react";
 
+import { keyText } from "@/lib/key-labels";
 import { applyTheme } from "@/lib/theme/apply-theme";
 
 const CHARTS: readonly ThemeTokenName[] = [
@@ -35,7 +36,7 @@ function PreviewRows() {
       <div className="flex h-7 items-center gap-2 rounded-[8px] bg-row-active px-2 type-meta text-foreground">
         Signups this week
         <kbd className="ml-auto rounded-[5px] bg-kbd px-1 type-micro text-panel-muted">
-          ⌘K
+          {keyText("⌘K")}
         </kbd>
       </div>
       <div className="flex h-6 items-center gap-1.5 px-2 type-micro">

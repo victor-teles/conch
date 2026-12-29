@@ -1,9 +1,9 @@
-import path from "node:path";
-
 import type { DatabaseConnection, HistoryEntry } from "./persistence.ts";
 
+import { resolveAppDir } from "./paths.ts";
+
 export function appConfigDir(home: string): string {
-  return path.join(home, ".config/conch");
+  return resolveAppDir({ env: {}, home, platform: process.platform });
 }
 
 export function makeHistoryEntry(

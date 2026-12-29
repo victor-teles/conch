@@ -108,10 +108,46 @@ const BASE_MENU: MenuItemConfig[] = [
   { action: TRAY_ACTIONS.quit, label: "Quit Conch", type: "normal" },
 ];
 
-export const TRAY_IMAGES = {
+export interface TrayIcon {
+  active: string;
+  idle: string;
+  size: number;
+  template: boolean;
+}
+
+const MACOS_ICON: TrayIcon = {
   active: "views://assets/tray-active-template.png",
   idle: "views://assets/tray-template.png",
-} as const;
+  size: 18,
+  template: true,
+};
+
+// Windows loads only .ico files and has no template images, so one colored
+// mark reads on light and dark taskbars. It has no active form: agents (MCP)
+// are off there.
+const WINDOWS_ICON: TrayIcon = {
+  active: "views://assets/tray.ico",
+  idle: "views://assets/tray.ico",
+  size: 32,
+  template: false,
+};
+
+export const trayIcon = (
+  platform: NodeJS.Platform = process.platform
+): TrayIcon => (platform === "win32" ? WINDOWS_ICON : MACOS_ICON);
+
+// The Mac draws this text beside the icon; Windows shows it as the tooltip,
+// which should name the app too.
+export const trayLabel = (
+  status: TrayStatus,
+  platform: NodeJS.Platform = process.platform
+): string => {
+  const title = trayTitle(status);
+  if (platform !== "win32") {
+    return title;
+  }
+  return title === "" ? "Conch" : `Conch · ${title}`;
+};
 
 const updateItem = (version: string): MenuItemConfig => ({
   action: TRAY_ACTIONS.update,
@@ -157,6 +193,19 @@ export const trayMenu = (
     ? [...watchItems, { type: "separator" }, ...BASE_MENU]
     : BASE_MENU;
 };
+
+// Windows reads "&" in a menu as "underline the next letter".
+export const trayMenuFor = (
+  menu: MenuItemConfig[],
+  platform: NodeJS.Platform = process.platform
+): MenuItemConfig[] =>
+  platform === "win32"
+    ? menu.map((item) =>
+        "label" in item && item.label
+          ? { ...item, label: item.label.replaceAll("&", "&&") }
+          : item
+      )
+    : menu;
 
 export type TrayAction =
   | { kind: "open" }

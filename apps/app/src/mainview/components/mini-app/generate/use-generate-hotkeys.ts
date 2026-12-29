@@ -1,5 +1,7 @@
 import { useEffect, useEffectEvent } from "react";
 
+import { primaryKey } from "@/lib/key-press";
+
 interface GenerateKeys {
   onReview: (() => void) | null;
   onOpen: (() => void) | null;
@@ -14,7 +16,7 @@ export const useGenerateHotkeys = ({ onReview, onOpen }: GenerateKeys) => {
     if (event.defaultPrevented) {
       return;
     }
-    if (event.key === "s" && event.metaKey && onReview) {
+    if (primaryKey(event) === "s" && onReview) {
       event.preventDefault();
       onReview();
       return;

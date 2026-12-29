@@ -5,6 +5,8 @@ import { useLayoutEffect, useState } from "react";
 import type { CardViewKind } from "@/lib/card-data";
 import type { DatabaseConnection } from "@/lib/ipc";
 
+import { keyText } from "@/lib/key-labels";
+import { hasPrimary } from "@/lib/key-press";
 import { matchViewSwitch } from "@/lib/view-switch";
 
 import type { AskState } from "./ask-reducer";
@@ -38,7 +40,7 @@ const placeholderOf = (state: AskState): string => {
   if (!isRefinable(state)) {
     return ASK_PLACEHOLDER;
   }
-  return atTurnLimit(state) ? LIMIT_PLACEHOLDER : REFINE_PLACEHOLDER;
+  return atTurnLimit(state) ? keyText(LIMIT_PLACEHOLDER) : REFINE_PLACEHOLDER;
 };
 
 const actionLabelOf = (state: AskState, draft: string): string | null => {
@@ -155,7 +157,7 @@ export const useRefineInput = ({
     if (event.altKey && onAltEnter) {
       onAltEnter();
     } else {
-      submit(draft, event.metaKey);
+      submit(draft, hasPrimary(event));
     }
   };
 

@@ -9,6 +9,7 @@ import { DbError } from "@conch/core";
 import { DuckDBInstance } from "@duckdb/node-api";
 import { existsSync } from "node:fs";
 
+import { createOpenFiles } from "./open-files.ts";
 import { DuckdbPool, mapDuckdbError } from "./pool";
 
 // DuckDB is process-embedded with no auth/network: `database` is reused as
@@ -31,16 +32,20 @@ function assertFileExists(path: string): void {
   }
 }
 
+const openFiles = createOpenFiles<DuckDBInstance>();
+
 async function openInstance(
   params: ConnectionParams,
   userAgent: string
 ): Promise<DuckDBInstance> {
   const path = resolvePath(params);
   assertFileExists(path);
+  const create = () =>
+    DuckDBInstance.create(path, { custom_user_agent: userAgent });
   try {
-    return await DuckDBInstance.create(path, {
-      custom_user_agent: userAgent,
-    });
+    return NOT_A_FILE.test(path)
+      ? await create()
+      : await openFiles.open(path, create);
   } catch (error) {
     throw mapDuckdbError(error);
   }

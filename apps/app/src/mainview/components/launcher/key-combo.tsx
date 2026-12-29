@@ -1,4 +1,5 @@
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
+import { keyLabels } from "@/lib/key-labels";
 import { cn } from "@/lib/utils";
 
 const LARGE_KEY =
@@ -11,14 +12,15 @@ interface KeyComboProps {
 }
 
 export function KeyCombo({ keys, className, size = "default" }: KeyComboProps) {
+  const labels = keyLabels(keys);
   return (
     <KbdGroup
-      aria-label={keys.join(" ")}
+      aria-label={labels.join(" ")}
       className={cn(size === "large" && "gap-1.5", className)}
     >
-      {keys.map((key) => (
-        <Kbd className={size === "large" ? LARGE_KEY : undefined} key={key}>
-          {key}
+      {labels.map((label) => (
+        <Kbd className={size === "large" ? LARGE_KEY : undefined} key={label}>
+          {label}
         </Kbd>
       ))}
     </KbdGroup>

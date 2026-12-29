@@ -1,16 +1,8 @@
 import type { KeyboardEvent } from "react";
 
-import type { HistoryCommands } from "./use-history-commands";
+import { isRemoveShortcut, listStep, primaryKey } from "@/lib/key-press";
 
-const movementFor = (event: KeyboardEvent<HTMLInputElement>): number => {
-  if (event.key === "ArrowDown" || (event.ctrlKey && event.key === "n")) {
-    return 1;
-  }
-  if (event.key === "ArrowUp" || (event.ctrlKey && event.key === "p")) {
-    return -1;
-  }
-  return 0;
-};
+import type { HistoryCommands } from "./use-history-commands";
 
 const hasTextSelection = (input: HTMLInputElement): boolean =>
   input.selectionStart !== input.selectionEnd;
@@ -30,7 +22,7 @@ export const useHistoryKeyboard =
     onToggleScope,
   }: UseHistoryKeyboardOptions) =>
   (event: KeyboardEvent<HTMLInputElement>) => {
-    const delta = movementFor(event);
+    const delta = listStep(event);
     if (delta !== 0) {
       event.preventDefault();
       move(delta);
@@ -41,36 +33,33 @@ export const useHistoryKeyboard =
       commands.openSelected();
       return;
     }
-    if (event.metaKey && event.key === "k") {
-      event.preventDefault();
-      onToggleMenu();
-      return;
-    }
-    if (event.metaKey && event.key === "p") {
-      event.preventDefault();
-      onToggleScope();
-      return;
-    }
-    if (event.metaKey && event.key === "e") {
-      event.preventDefault();
-      commands.editSql();
-      return;
-    }
-    if (event.metaKey && event.key === "s") {
-      event.preventDefault();
-      commands.beginSave();
-      return;
-    }
-    if (event.ctrlKey && event.key === "x") {
+    if (isRemoveShortcut(event)) {
       event.preventDefault();
       commands.remove();
       return;
     }
-    if (
-      event.metaKey &&
-      event.key === "c" &&
-      !hasTextSelection(event.currentTarget)
-    ) {
+    const key = primaryKey(event);
+    if (key === "k") {
+      event.preventDefault();
+      onToggleMenu();
+      return;
+    }
+    if (key === "p") {
+      event.preventDefault();
+      onToggleScope();
+      return;
+    }
+    if (key === "e") {
+      event.preventDefault();
+      commands.editSql();
+      return;
+    }
+    if (key === "s") {
+      event.preventDefault();
+      commands.beginSave();
+      return;
+    }
+    if (key === "c" && !hasTextSelection(event.currentTarget)) {
       event.preventDefault();
       commands.copySql();
     }

@@ -17,7 +17,8 @@ vi.mock<typeof NodeOs>(import("node:os"), async () => {
   };
 });
 
-const { getConfig, saveConfig } = await import("@conch/core");
+const { appDir, configPath, getConfig, saveConfig } =
+  await import("@conch/core");
 const { createOnboarding, readOnboarding, shouldOpenWelcome } =
   await import("./onboarding.ts");
 
@@ -64,10 +65,7 @@ describe("shouldOpenWelcome", () => {
 
 describe("onboarding at launch", () => {
   beforeEach(async () => {
-    await fs.rm(path.join(TMP_HOME, ".config"), {
-      force: true,
-      recursive: true,
-    });
+    await fs.rm(appDir(), { force: true, recursive: true });
     await saveConfig({ launcherHotkey: "Option+Space" });
   });
 
@@ -104,7 +102,7 @@ describe("onboarding at launch", () => {
   });
 
   it("opens nothing when the config cannot be read", async () => {
-    await fs.writeFile(path.join(TMP_HOME, ".config/conch/conch.json"), "{");
+    await fs.writeFile(configPath(), "{");
     const { onboarding } = onboardingWith(0);
     await expect(onboarding.decideAtLaunch()).resolves.toBe("skip");
   });
@@ -112,10 +110,7 @@ describe("onboarding at launch", () => {
 
 describe("finishing and closing", () => {
   beforeEach(async () => {
-    await fs.rm(path.join(TMP_HOME, ".config"), {
-      force: true,
-      recursive: true,
-    });
+    await fs.rm(appDir(), { force: true, recursive: true });
   });
 
   it("records the outcome, closes the window, then shows the staged view", async () => {

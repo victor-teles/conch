@@ -1,6 +1,7 @@
 import type { HotkeyCombo } from "./hotkey-combo.ts";
 
 import { parseHotkeyCombo } from "./hotkey-combo.ts";
+import { platformWords } from "./platform-words.ts";
 
 export interface SystemHotkey {
   register(combo: HotkeyCombo, onPress: () => void): boolean;
@@ -21,9 +22,6 @@ export type HotkeyChange =
   | { ok: false; message: string };
 
 export const HOTKEY_PAUSE_MS = 30_000;
-
-export const REFUSED_HOTKEY_MESSAGE =
-  "macOS wouldn’t let Conch use that shortcut. Choose another.";
 
 interface RegisterLauncherHotkeyOptions {
   accelerator: string;
@@ -143,7 +141,7 @@ export const createLauncherHotkey = ({
       registration = "monitor";
       return { ok: true, registration };
     }
-    return { message: REFUSED_HOTKEY_MESSAGE, ok: false };
+    return { message: platformWords().hotkeyRefused, ok: false };
   };
 
   const pause = (next: boolean) => {

@@ -26,6 +26,7 @@ import { useMiniApps } from "@/components/mini-app/mini-apps-provider";
 import { useAlerts } from "@/components/watches/use-alerts";
 import { useWidgets } from "@/components/widgets/widgets-provider";
 import { isSqlDatabase } from "@/lib/connections";
+import { keyText } from "@/lib/key-labels";
 
 import type { ModeView } from "./mode-items";
 import type { Examples } from "./root-items";
@@ -72,7 +73,7 @@ const APP_WORDS = new Set(["app", "apps"]);
 const appsNote = (query: string, count: number, offered: boolean) =>
   offered && count === 0 && APP_WORDS.has(query.trim().toLowerCase())
     ? {
-        text: "Describe a tool and press ↵ on Build an app",
+        text: keyText("Describe a tool and press ↵ on Build an app"),
         tone: "tip" as const,
       }
     : null;

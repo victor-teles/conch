@@ -15,7 +15,8 @@
   "scripts": {
     "check-types": "tsgo --noEmit",
     "test": "vitest run --passWithNoTests",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "test:windows": "bun test ./src/dpapi.win32.test.ts"
   },
   "dependencies": {
     "@polyglot-sql/sdk": "^0.3.2",

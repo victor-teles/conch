@@ -4,7 +4,7 @@ import type { LoginItemSetting } from "@/components/login-item/use-login-item";
 
 import { OpenLoginItemsButton } from "@/components/login-item/open-login-items-button";
 import {
-  APPROVAL_NOTE,
+  approvalNote,
   isRegistered,
   UNAVAILABLE_NOTE,
   useLoginItem,
@@ -28,7 +28,7 @@ const noteOf = (setting: LoginItemSetting): string => {
     return setting.error;
   }
   if (setting.item === "requires-approval") {
-    return APPROVAL_NOTE;
+    return approvalNote();
   }
   return setting.item === "unavailable" ? UNAVAILABLE_NOTE : NOTE;
 };

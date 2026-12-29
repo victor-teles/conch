@@ -31,45 +31,51 @@ const writeLegacy = async (files: Record<string, string>): Promise<void> => {
 
 describe("migrateLegacyAppDir", () => {
   beforeEach(async () => {
-    await fs.rm(path.join(TMP_HOME, ".config"), {
-      force: true,
-      recursive: true,
-    });
+    for (const dir of [path.join(TMP_HOME, ".config"), appDir()]) {
+      await fs.rm(dir, { force: true, recursive: true });
+    }
   });
 
   afterAll(async () => {
     await fs.rm(TMP_HOME, { force: true, recursive: true });
   });
 
-  it("moves the legacy directory and renames its config file", async () => {
-    await writeLegacy({
-      ".key": "secret",
-      "oh-my-query.json": '{"launcherHotkey":"Cmd+K"}',
-      "widgets.enc": "w",
-    });
+  // Windows never had the old folder, so nothing moves there.
+  it.skipIf(process.platform === "win32")(
+    "moves the legacy directory and renames its config file",
+    async () => {
+      await writeLegacy({
+        ".key": "secret",
+        "oh-my-query.json": '{"launcherHotkey":"Cmd+K"}',
+        "widgets.enc": "w",
+      });
 
-    await expect(migrateLegacyAppDir()).resolves.toBeTruthy();
+      await expect(migrateLegacyAppDir()).resolves.toBeTruthy();
 
-    await expect(fs.readFile(configPath(), "utf8")).resolves.toBe(
-      '{"launcherHotkey":"Cmd+K"}'
-    );
-    await expect(fs.readFile(keyPath(), "utf8")).resolves.toBe("secret");
-    await expect(
-      fs.readFile(path.join(appDir(), "widgets.enc"), "utf8")
-    ).resolves.toBe("w");
-    await expect(fs.access(LEGACY_DIR)).rejects.toThrow("ENOENT");
-  });
+      await expect(fs.readFile(configPath(), "utf8")).resolves.toBe(
+        '{"launcherHotkey":"Cmd+K"}'
+      );
+      await expect(fs.readFile(keyPath(), "utf8")).resolves.toBe("secret");
+      await expect(
+        fs.readFile(path.join(appDir(), "widgets.enc"), "utf8")
+      ).resolves.toBe("w");
+      await expect(fs.access(LEGACY_DIR)).rejects.toThrow("ENOENT");
+    }
+  );
 
-  it("moves a legacy directory that has no config file", async () => {
-    await writeLegacy({ "boards.enc": "b" });
+  it.skipIf(process.platform === "win32")(
+    "moves a legacy directory that has no config file",
+    async () => {
+      await writeLegacy({ "boards.enc": "b" });
 
-    await expect(migrateLegacyAppDir()).resolves.toBeTruthy();
+      await expect(migrateLegacyAppDir()).resolves.toBeTruthy();
 
-    await expect(
-      fs.readFile(path.join(appDir(), "boards.enc"), "utf8")
-    ).resolves.toBe("b");
-    await expect(fs.access(configPath())).rejects.toThrow("ENOENT");
-  });
+      await expect(
+        fs.readFile(path.join(appDir(), "boards.enc"), "utf8")
+      ).resolves.toBe("b");
+      await expect(fs.access(configPath())).rejects.toThrow("ENOENT");
+    }
+  );
 
   it("leaves both directories alone when the new one already exists", async () => {
     await writeLegacy({ "widgets.enc": "old" });
@@ -84,6 +90,17 @@ describe("migrateLegacyAppDir", () => {
     await expect(
       fs.readFile(path.join(LEGACY_DIR, "widgets.enc"), "utf8")
     ).resolves.toBe("old");
+  });
+
+  it("leaves a legacy directory alone on Windows", async () => {
+    await writeLegacy({ "widgets.enc": "w" });
+
+    await expect(migrateLegacyAppDir("win32")).resolves.toBeFalsy();
+
+    await expect(
+      fs.readFile(path.join(LEGACY_DIR, "widgets.enc"), "utf8")
+    ).resolves.toBe("w");
+    await expect(fs.access(appDir())).rejects.toThrow("ENOENT");
   });
 
   it("does nothing on a fresh install", async () => {

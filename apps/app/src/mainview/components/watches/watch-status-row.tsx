@@ -5,6 +5,7 @@ import type { Watch, WatchStatus, Widget } from "@/lib/ipc";
 import { LauncherRow } from "@/components/launcher/launcher-row";
 import { ProgressHairline } from "@/components/motion/progress-hairline";
 import { SwapText } from "@/components/motion/swap-text";
+import { keyText } from "@/lib/key-labels";
 import { cn } from "@/lib/utils";
 
 import { glyphKindOf, WatchGlyph } from "./watch-glyph";
@@ -55,7 +56,9 @@ export function WatchStatusRow({
             failing ? "text-danger-ink" : "text-panel-muted"
           )}
           value={
-            selection === "armed" ? "Press ⌫ again to stop watching" : line
+            selection === "armed"
+              ? keyText("Press ⌫ again to stop watching")
+              : line
           }
         />
       </span>

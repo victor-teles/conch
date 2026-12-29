@@ -6,9 +6,9 @@ import type { MonitorHotkey, SystemHotkey } from "./launcher-hotkey.ts";
 import {
   createLauncherHotkey,
   HOTKEY_PAUSE_MS,
-  REFUSED_HOTKEY_MESSAGE,
   registerLauncherHotkey,
 } from "./launcher-hotkey.ts";
+import { platformWords } from "./platform-words.ts";
 
 const systemThat = (accepts: boolean): SystemHotkey => ({
   register: vi.fn().mockReturnValue(accepts),
@@ -195,7 +195,7 @@ describe("createLauncherHotkey", () => {
     const os = fakeOs({ monitorRefuses: [NEXT], systemRefuses: [K_CHORD] });
     const hotkey = started(os);
     expect(hotkey.change(NEXT)).toStrictEqual({
-      message: REFUSED_HOTKEY_MESSAGE,
+      message: platformWords().hotkeyRefused,
       ok: false,
     });
     expect(os.held.system).toBe(SPACE_CHORD);

@@ -253,6 +253,53 @@ jobs:
           gh release upload "$UPDATE_FEED_TAG" "${BUNDLES[@]}" --clobber
           gh release upload "$UPDATE_FEED_TAG" "${MANIFESTS[@]}" --clobber
 
+  # Beta only: Windows builds are not signed yet, and a stable release must be.
+  build-windows:
+    name: Windows
+    needs: resolve-channel
+    if: needs.resolve-channel.outputs.channel == 'beta'
+    uses: ./.github/workflows/windows.yml
+    with:
+      version: ${{ needs.resolve-channel.outputs.version }}
+
+  publish-windows:
+    name: Publish Windows (x64) [beta]
+    needs: [resolve-channel, prepare-releases, build-windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-release
+
+      - name: Upload the installer
+        env:
+          VERSION: ${{ needs.resolve-channel.outputs.version }}
+        run: |
+          set -euo pipefail
+          DEST="Conch_${VERSION}_windows_x64.zip"
+          mv canary-win-x64-*-Setup-canary.zip "$DEST"
+          gh release upload "$GITHUB_REF_NAME" "$DEST" --clobber
+
+      - name: Publish the update feed
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          BUNDLES=(canary-win-x64-*.tar.zst canary-win-x64-*.patch)
+          MANIFESTS=(canary-win-x64-update*.json)
+          if [ "${#BUNDLES[@]}" -eq 0 ] || [ "${#MANIFESTS[@]}" -eq 0 ]; then
+            echo "::error::The build produced no update bundle or manifest"
+            ls -la
+            exit 1
+          fi
+          # Bundles first: a manifest must never point at a bundle that is not there yet.
+          gh release upload "$UPDATE_FEED_TAG" "${BUNDLES[@]}" --clobber
+          gh release upload "$UPDATE_FEED_TAG" "${MANIFESTS[@]}" --clobber
+
   update-homebrew-tap:
     name: Update Homebrew tap
     needs: [resolve-channel, build-macos]
