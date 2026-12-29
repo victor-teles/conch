@@ -252,11 +252,15 @@ try {
     Check "the installer registers the app" ([bool](Wait-Until { Get-UninstallCommand } 120))
     Start-Sleep -Seconds 5
     Save-Shot "installer-done"
-    Send-Chord Enter
-    Check "closing the installer starts the app" ([bool](Wait-Until { @(Get-HotkeyLines).Count -gt $before } 60))
+    $dialog = [Desktop]::Windows() | Where-Object { $_.Visible -and $_.Title -eq "Conch Setup" } | Select-Object -First 1
+    Check "the installer says it is done" ([bool]$dialog)
+    # The Close button of a Windows task dialog, from its bottom right corner.
+    if ($dialog) { [Desktop]::Click($dialog.Bounds.Right - 45, $dialog.Bounds.Bottom - 21) }
+    $started = [bool](Wait-Until { @(Get-HotkeyLines).Count -gt $before } 60)
+    Check "closing the installer starts the app" $started
     Start-Sleep -Seconds 5
     Check "the installed app is alive" (Test-Alive)
-    Check "it can open at login" (-not (Get-Log | Select-Object -Last 4 | Select-String "[login-item] unavailable" -SimpleMatch))
+    Check "it can open at login" ($started -and -not (Get-Log | Select-Object -Last 4 | Select-String "[login-item] unavailable" -SimpleMatch))
     Save-Shot "installed"
     Invoke-Expression "& $(Get-UninstallCommand)"
     Check "the uninstaller removes the app" ([bool](Wait-Until { -not (Test-Path (Join-Path $INSTALL_DIR "bin")) } 60))

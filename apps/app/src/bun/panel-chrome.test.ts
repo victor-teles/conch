@@ -14,8 +14,8 @@ describe("panel windows", () => {
   it("get a real title bar on Windows, outside the content", () => {
     expect(panelTitleBarStyle("win32")).toBe("default");
     expect(welcomeWindowSize("win32")).toStrictEqual({
-      height: 589,
-      width: 646,
+      height: 599,
+      width: 656,
     });
   });
 });

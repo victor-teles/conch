@@ -1,7 +1,7 @@
 const WELCOME_CONTENT = { height: 560, width: 640 } as const;
-// The title bar and the thin borders of a window that can't be resized, which
-// Windows counts in the frame.
-const WINDOWS_FRAME = { height: 29, width: 6 } as const;
+// The title bar and the invisible borders, which Windows counts in the frame
+// even when the window can't be resized.
+const WINDOWS_FRAME = { height: 39, width: 16 } as const;
 
 // Electrobun's "hiddenInset" has no close or minimize button on Windows.
 export const panelTitleBarStyle = (

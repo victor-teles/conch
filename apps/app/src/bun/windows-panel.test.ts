@@ -86,7 +86,7 @@ describe("setUpWindowsPanel", () => {
 
 describe("withFixedSize", () => {
   it("drops the resize border and the maximize button only", () => {
-    const overlapped = 0xCF_00_00n;
-    expect(withFixedSize(overlapped)).toBe(0xCA_00_00n);
+    const overlapped = BigInt("0xCF0000");
+    expect(withFixedSize(overlapped)).toBe(BigInt("0xCA0000"));
   });
 });
