@@ -35,6 +35,7 @@ import type {
 } from "./widget-scheduler.ts";
 import type { DetachedRun } from "./widget-service.ts";
 
+import { platformWords } from "./platform-words.ts";
 import {
   alertMessage,
   effectiveIntervalMs,
@@ -103,7 +104,7 @@ const checkKpiRules = (widget: Widget, draft: WatchDraftRecord): void => {
     return;
   }
   if (draft.menuBar) {
-    throw invalid("Only KPI widgets can show in the menu bar.");
+    throw invalid(`Only KPI widgets can show ${platformWords().pinnedPlace}.`);
   }
   if (draft.alert?.kind === "below" || draft.alert?.kind === "above") {
     throw invalid("Only KPI widgets can alert on a threshold.");

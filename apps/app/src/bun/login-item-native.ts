@@ -5,6 +5,7 @@ import { CString, dlopen, FFIType, linkSymbols, ptr } from "bun:ffi";
 import type { LoginItemBinding } from "./login-item.ts";
 
 import { cString, symbolAddress } from "./native-symbols.ts";
+import { openWindowsLoginItem } from "./windows-login-item-native.ts";
 
 const LIBOBJC = "/usr/lib/libobjc.A.dylib";
 const SERVICE_MANAGEMENT =
@@ -78,6 +79,9 @@ const describeError = (runtime: Runtime, error: bigint): string => {
 // SMAppService.mainApp registers the bundle this process belongs to, so a dev
 // build registers the dev app.
 export const createLoginItemBinding = (): LoginItemBinding | null => {
+  if (process.platform === "win32") {
+    return openWindowsLoginItem();
+  }
   if (process.platform !== "darwin") {
     return null;
   }

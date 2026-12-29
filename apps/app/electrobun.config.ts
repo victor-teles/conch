@@ -51,6 +51,7 @@ export default {
       "assets/tray-active-template.png":
         "views/assets/tray-active-template.png",
       "assets/tray-template.png": "views/assets/tray-template.png",
+      "assets/tray.ico": "views/assets/tray.ico",
       dist: "views/mainview",
     },
     linux: {

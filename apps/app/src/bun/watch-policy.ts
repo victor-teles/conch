@@ -7,6 +7,8 @@ import type {
 
 import { WATCH_INTERVAL_MS } from "@conch/rpc";
 
+import { platformWords } from "./platform-words.ts";
+
 export type PowerSource = "ac" | "battery";
 
 const MINUTE_MS = 60_000;
@@ -161,6 +163,6 @@ export const alertMessage = ({
 };
 
 export const failureMessage = (widgetName: string): NotificationText => ({
-  body: "It failed three times in a row. Open the menu bar to see why.",
+  body: `It failed three times in a row. ${platformWords().openTray} to see why.`,
   title: `Couldn't check ${widgetName}`,
 });

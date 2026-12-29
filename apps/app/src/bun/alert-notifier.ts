@@ -1,5 +1,7 @@
 import type { TimerHandle } from "./widget-scheduler.ts";
 
+import { platformWords } from "./platform-words.ts";
+
 export interface Notification {
   title: string;
   body: string;
@@ -17,7 +19,7 @@ export const NOTIFY_WINDOW_MS = 10 * 60_000;
 export const MAX_PER_WINDOW = 3;
 
 const overflowText = (count: number): Notification => ({
-  body: "Open the menu bar to see them.",
+  body: `${platformWords().openTray} to see them.`,
   title: count === 1 ? "1 more alert" : `${count} more alerts`,
 });
 

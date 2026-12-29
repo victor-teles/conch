@@ -10,10 +10,10 @@ import type { AppRpc } from "./rpc.ts";
 
 import { parseBoardFrames, restoredBoardFrame } from "./board-frames.ts";
 import { centeredFrame, workAreaForPoint } from "./launcher-geometry.ts";
+import { panelTitleBarStyle, welcomeWindowSize } from "./panel-chrome.ts";
 import { panelUrl, windowKey } from "./panel-ref.ts";
 
 const SAVE_FRAMES_AFTER_MS = 600;
-export const WELCOME_WINDOW_SIZE = { height: 560, width: 640 } as const;
 
 interface OpenPanel {
   window: BrowserWindow;
@@ -106,11 +106,11 @@ export const createPanelWindows = ({
     const window = new BrowserWindow({
       frame: remembersFrame(ref)
         ? restoredBoardFrame(frames[key], areas, current)
-        : centeredFrame(current, WELCOME_WINDOW_SIZE),
+        : centeredFrame(current, welcomeWindowSize()),
       rpc,
       styleMask: remembersFrame(ref) ? {} : { Resizable: false },
       title,
-      titleBarStyle: "hiddenInset",
+      titleBarStyle: panelTitleBarStyle(),
       url: panelUrl(baseUrl, ref),
     });
     open.set(key, { rpc, window });

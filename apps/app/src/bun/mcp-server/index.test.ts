@@ -251,6 +251,15 @@ describe("createMcpServerHost", () => {
     });
   });
 
+  it("copies no setup that could not work off macOS", async () => {
+    const { host, writeClipboard } = setup({ supported: false });
+    await expect(host.copyClientConfig("json")).rejects.toMatchObject({
+      code: "MCP_UNSUPPORTED",
+      message: "Agents (MCP) works on macOS only for now.",
+    });
+    expect(writeClipboard).not.toHaveBeenCalled();
+  });
+
   it("lists and clears the audit log", async () => {
     const { audit, host } = setup();
     await host.listAudit();

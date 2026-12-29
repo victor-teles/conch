@@ -28,6 +28,7 @@ const ICONSET: readonly (readonly [string, number])[] = [
   ["icon_512x512@2x.png", 1024],
 ];
 const ICO_SIZES = [16, 32, 48, 64, 128, 256] as const;
+const TRAY_ICO_SIZES = [16, 20, 24, 32, 40, 48, 64] as const;
 
 const SHELL_PATH = (() => {
   const svg = readFileSync(at(".github", "brand", "conch-mark.svg"), "utf8");
@@ -70,6 +71,12 @@ const iconSvg = (): string => `
   <g transform="scale(1.024)">${shell(VERMILION)}</g>
 </svg>`;
 
+// The bare shell: the icon's dark body would vanish on a dark Windows taskbar.
+const trayIcoSvg = (): string => `
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="199 216 594 594" width="100%" height="100%">
+  ${shell(VERMILION)}
+</svg>`;
+
 const lockupSvg = (shellFill: string, wordFill: string): string => `
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 360" width="1200" height="360">
   <g transform="translate(-9 -19) scale(0.4)">${shell(shellFill)}</g>
@@ -98,10 +105,10 @@ const render = async (
   });
 };
 
-const renderIcon = (browser: Page, size: number) =>
+const renderSquare = (browser: Page, svg: string, size: number) =>
   render(
     browser,
-    page(`<div style="width:${size}px;height:${size}px">${iconSvg()}</div>`),
+    page(`<div style="width:${size}px;height:${size}px">${svg}</div>`),
     size,
     size
   );
@@ -163,7 +170,7 @@ const main = async () => {
     const iconAt = new Map<number, Buffer>();
     const sizes = new Set([...ICONSET.map(([, size]) => size), ...ICO_SIZES]);
     for (const size of sizes) {
-      iconAt.set(size, await renderIcon(tab, size));
+      iconAt.set(size, await renderSquare(tab, iconSvg(), size));
     }
     const icon = (size: number): Buffer => {
       const png = iconAt.get(size);
@@ -182,6 +189,15 @@ const main = async () => {
       at("apps/app/assets/icon.ico"),
       encodeIco(ICO_SIZES.map((size) => ({ png: icon(size), size })))
     );
+
+    const trayFrames: { size: number; png: Buffer }[] = [];
+    for (const size of TRAY_ICO_SIZES) {
+      trayFrames.push({
+        png: await renderSquare(tab, trayIcoSvg(), size),
+        size,
+      });
+    }
+    writeFileSync(at("apps/app/assets/tray.ico"), encodeIco(trayFrames));
 
     const dark = await render(
       tab,
