@@ -1,5 +1,6 @@
 // Don't import @conch/core here: evaluating its WASM top-level await before electrobun/main deadlocks the worker.
-import Electrobun, { ApplicationMenu } from "electrobun/main";
+import "./boot-log.ts";
+import Electrobun, { ApplicationMenu, Updater, Utils } from "electrobun/main";
 
 import type { LauncherController } from "./launcher.ts";
 import type { PanelWindows } from "./panel-windows.ts";
@@ -8,19 +9,34 @@ import { migrateAppData } from "./app-data.ts";
 import { createAppActivation } from "./app-hide-native.ts";
 import { focusAfterLauncherHides } from "./focus-policy.ts";
 import { readLauncherHotkey } from "./launcher-config.ts";
+import {
+  createWindowsLauncherShell,
+  plainLauncherShell,
+} from "./launcher-shell.ts";
 import { createLauncher } from "./launcher.ts";
 import { createLinkRouter, urlOfOpenEvent } from "./link-router.ts";
-import { startLogging } from "./log-file.ts";
+import { surviveUncaughtErrors } from "./log-file.ts";
 import { APPLICATION_MENU, MENU_ACTIONS } from "./menu.ts";
 import { createPanelWindows } from "./panel-windows.ts";
 import { createAppRpcs } from "./rpc.ts";
+import { openSingleInstance } from "./single-instance-native.ts";
 import { LAUNCHER_URL } from "./window.ts";
+import { openWindowsDesktop } from "./windows-desktop-native.ts";
+import { createFocusReturn } from "./windows-focus.ts";
 
 const menuActionOf = (event: unknown): string | undefined =>
   (event as { data?: { action?: string } }).data?.action;
 
+const IS_WINDOWS = process.platform === "win32";
+
+const claimWindowsInstance = async () => {
+  const { channel } = await Updater.getLocalInfo();
+  const instance = openSingleInstance(`dev.useconch.app.${channel}`);
+  return { instance, isFirst: (await instance?.claim()) ?? true };
+};
+
 async function main(): Promise<void> {
-  startLogging();
+  surviveUncaughtErrors(process);
   let launcher: LauncherController | null = null;
   let rpcs: ReturnType<typeof createAppRpcs> | null = null;
   const links = createLinkRouter({
@@ -37,10 +53,21 @@ async function main(): Promise<void> {
     }
   });
 
+  const { instance, isFirst } = IS_WINDOWS
+    ? await claimWindowsInstance()
+    : { instance: null, isFirst: true };
+  if (!isFirst) {
+    console.info("[launch] Conch is already running; asked it to show");
+    Utils.quit();
+    return;
+  }
+
   await migrateAppData();
   let windows: PanelWindows | null = null;
   let returnWindowKey: string | null = null;
-  const activation = createAppActivation();
+  const desktop = openWindowsDesktop();
+  const focusReturn = desktop && createFocusReturn(desktop);
+  const activation = focusReturn ?? createAppActivation();
 
   rpcs = createAppRpcs({
     launcher: () => launcher,
@@ -102,7 +129,11 @@ async function main(): Promise<void> {
       onOpenWelcome: rpcs.onboarding.open,
       onWatchedOpened: rpcs.background.acknowledge,
       releaseFocus,
+      rememberFocus: () => focusReturn?.remember(),
       rpc: rpcs.launcherRpc,
+      shell: IS_WINDOWS
+        ? createWindowsLauncherShell(desktop)
+        : plainLauncherShell,
       startHidden: welcome === "open",
       summonOffer: rpcs.summonOffer,
       url: LAUNCHER_URL,
@@ -112,11 +143,15 @@ async function main(): Promise<void> {
     return;
   }
   links.flush();
+  instance?.onRing(() => launcher?.show());
   if (welcome === "open") {
     await rpcs.onboarding.open();
   }
 
-  ApplicationMenu.setApplicationMenu(APPLICATION_MENU);
+  // Windows would draw it as a menu bar inside the launcher and every board.
+  if (!IS_WINDOWS) {
+    ApplicationMenu.setApplicationMenu(APPLICATION_MENU);
+  }
   ApplicationMenu.on("application-menu-clicked", (event) => {
     if (menuActionOf(event) === MENU_ACTIONS.settings) {
       launcher?.navigate("settings");

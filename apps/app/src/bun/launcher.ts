@@ -11,6 +11,7 @@ import Electrobun, {
 
 import type { HotkeyOwner } from "./hotkey-setting.ts";
 import type { HotkeyRegistration } from "./launcher-hotkey.ts";
+import type { LauncherShell } from "./launcher-shell.ts";
 import type { AppRpc } from "./rpc.ts";
 import type { TrayStatus } from "./tray-status.ts";
 
@@ -30,11 +31,13 @@ import { createNavigationGate } from "./launcher-navigation.ts";
 import { summonPayload } from "./summon-payload.ts";
 import {
   EMPTY_TRAY_STATUS,
-  TRAY_IMAGES,
   trayActionOf,
+  trayIcon,
+  trayLabel,
   trayMenu,
-  trayTitle,
+  trayMenuFor,
 } from "./tray-status.ts";
+import { createWindowsHotkey, missingHotkeyNotice } from "./windows-hotkey.ts";
 
 export interface LauncherController extends HotkeyOwner {
   hide(): void;
@@ -53,6 +56,9 @@ interface CreateLauncherOptions {
   hotkey: string;
   rpc: AppRpc;
   url: string;
+  shell: LauncherShell;
+  // Called right before the launcher takes the keyboard.
+  rememberFocus: () => void;
   releaseFocus: () => void;
   summonOffer: () => LookupValue | null;
   onWatchedOpened: (watchId: string) => void;
@@ -61,6 +67,9 @@ interface CreateLauncherOptions {
   onOpenWelcome: () => void;
   startHidden: boolean;
 }
+
+const IS_WINDOWS = process.platform === "win32";
+const TRAY_ICON = trayIcon();
 
 const cursorWorkArea = () => {
   const primary = Screen.getPrimaryDisplay().workArea;
@@ -72,6 +81,8 @@ export function createLauncher({
   hotkey,
   rpc,
   url,
+  shell,
+  rememberFocus,
   releaseFocus,
   summonOffer,
   onWatchedOpened,
@@ -83,7 +94,7 @@ export function createLauncher({
   let contentHeight = LAUNCHER_MIN_HEIGHT;
   let room = heightRoom(cursorWorkArea());
   let modal = false;
-  const shownTray = { image: TRAY_IMAGES.idle as string, menu: "", title: "" };
+  const shownTray = { image: TRAY_ICON.idle, menu: "", title: "" };
   const trayState = {
     agentLine: null as string | null,
     status: EMPTY_TRAY_STATUS,
@@ -93,7 +104,7 @@ export function createLauncher({
   const window = new BrowserWindow({
     activate: !startHidden,
     frame: launcherFrame(cursorWorkArea(), contentHeight),
-    hidden: startHidden,
+    hidden: startHidden || shell.createsHidden,
     rpc,
     title: "Conch",
     titleBarStyle: "hidden",
@@ -102,14 +113,19 @@ export function createLauncher({
   });
   window.setAlwaysOnTop(true);
   window.setVisibleOnAllWorkspaces(true);
+  shell.adopt(window, () => rpc.send.launcherDismiss({}));
+  if (shell.createsHidden && !startHidden) {
+    window.show();
+  }
 
   const show = () => {
     const workArea = cursorWorkArea();
     room = heightRoom(workArea);
-    const frame = launcherFrame(workArea, contentHeight);
-    window.setFrame(frame.x, frame.y, frame.width, frame.height);
+    rememberFocus();
+    shell.place(window, launcherFrame(workArea, contentHeight));
     window.show();
     window.activate();
+    shell.summoned(window);
     rpc.send.launcherShown({ ...summonPayload(summonOffer), maxHeight: room });
   };
   // A cold-start blur can hide the panel before the renderer is ready, so
@@ -122,18 +138,18 @@ export function createLauncher({
   });
 
   const tray = new Tray({
-    height: 18,
-    image: TRAY_IMAGES.idle,
-    template: true,
-    width: 18,
+    height: TRAY_ICON.size,
+    image: TRAY_ICON.idle,
+    template: TRAY_ICON.template,
+    width: TRAY_ICON.size,
   });
   // Native menu rebuilds are not free; skip them when nothing visible changed.
   const renderTray = () => {
     const { status, agentLine, updateVersion } = trayState;
-    const title = trayTitle(status);
-    const menu = trayMenu(status, agentLine, updateVersion);
+    const title = trayLabel(status);
+    const menu = trayMenuFor(trayMenu(status, agentLine, updateVersion));
     const menuKey = JSON.stringify(menu);
-    const image = agentLine ? TRAY_IMAGES.active : TRAY_IMAGES.idle;
+    const image = agentLine ? TRAY_ICON.active : TRAY_ICON.idle;
     if (title !== shownTray.title) {
       tray.setTitle(title);
       shownTray.title = title;
@@ -170,7 +186,7 @@ export function createLauncher({
   };
   const launcherHotkey = createLauncherHotkey({
     accelerator: hotkey,
-    monitor: GlobalShortcut,
+    monitor: IS_WINDOWS ? createWindowsHotkey(GlobalShortcut) : GlobalShortcut,
     onPress: () => {
       onHotkeyPressed();
       toggle();
@@ -198,10 +214,7 @@ export function createLauncher({
       }
       return change;
     },
-    hide: () => {
-      window.hide();
-      releaseFocus();
-    },
+    hide: () => shell.hide(window, releaseFocus),
     hotkeyAccelerator: () => launcherHotkey.current().accelerator,
     markRendererReady: navigation.markReady,
     navigate: (view) => {
@@ -235,6 +248,9 @@ export function createLauncher({
   };
 
   window.on("blur", () => {
+    if (!shell.hasLostFocus(window)) {
+      return;
+    }
     const response = blurResponse({
       modal,
       rendererReady: navigation.isReady(),
@@ -250,6 +266,9 @@ export function createLauncher({
   const registration = launcherHotkey.start();
   console.info(`[launcher] hotkey ${hotkey}: ${registration}`);
   trustMonitorWhenNeeded(registration);
+  if (IS_WINDOWS && registration === "failed") {
+    Utils.showNotification(missingHotkeyNotice(hotkey));
+  }
 
   tray.on("tray-clicked", (event) => {
     const action = trayActionOf(event);
@@ -289,6 +308,10 @@ export function createLauncher({
     }
   });
 
+  if (IS_WINDOWS) {
+    // The icon of a finished process stays in the taskbar until it is hovered.
+    Electrobun.events.on("beforeQuit", () => tray.remove());
+  }
   Utils.setDockIconVisible(false);
   // macOS re-shows the Dock icon when the app is reopened from Finder/Spotlight.
   Electrobun.events.on("reopen", () => {
