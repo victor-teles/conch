@@ -109,8 +109,10 @@ public static class Desktop {
     Send(inputs);
   }
 
+  public static void Move(int x, int y) { SetCursorPos(x, y); }
+
   public static void Click(int x, int y) {
-    SetCursorPos(x, y);
+    Move(x, y);
     mouse_event(0x2, 0, 0, 0, UIntPtr.Zero);
     mouse_event(0x4, 0, 0, 0, UIntPtr.Zero);
   }

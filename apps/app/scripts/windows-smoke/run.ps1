@@ -224,6 +224,23 @@ try {
     Check "Esc closes the answer" (Close-Launcher)
   }
 
+  Step "Resting pointer" {
+    Select-Backdrop | Out-Null
+    $launcher = Open-Launcher
+    $pointerAway = Get-WindowPixels $launcher
+    Close-Launcher | Out-Null
+    $x = [int](($launcher.Bounds.Left + $launcher.Bounds.Right) / 2)
+    $y = $launcher.Bounds.Top + 317
+    [Desktop]::Move($x, $y)
+    $pointerOver = Get-WindowPixels (Open-Launcher)
+    Check "opening under a still pointer keeps the selection" (-not (Test-Changed $pointerAway $pointerOver))
+    Save-Shot "resting-pointer"
+    [Desktop]::Move($x + 4, $y + 2)
+    Start-Sleep -Seconds 1
+    Check "moving the pointer picks a row" (Test-Changed $pointerOver (Get-WindowPixels $launcher))
+    Close-Launcher | Out-Null
+  }
+
   Step "Second copy" {
     $second = Start-Process (Join-Path $appDir "bin\launcher.exe") -PassThru
     Check "a second copy shows the first" ([bool](Wait-Until { Get-Launcher } 10))

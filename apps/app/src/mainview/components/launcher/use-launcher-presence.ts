@@ -14,6 +14,7 @@ import {
   onLauncherShown,
   onLauncherToggle,
 } from "@/lib/ipc";
+import { forgetRestingPointer } from "@/lib/pointer-travel";
 
 export type Presence = "shown" | "hidden";
 
@@ -73,6 +74,7 @@ export const useLauncherPresence = ({
       return;
     }
     hiddenAt.current = Date.now();
+    forgetRestingPointer();
     onHidden();
     requestHide();
   };
