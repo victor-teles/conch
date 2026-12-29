@@ -25,6 +25,7 @@ const {
   mcpRunDir,
   mcpServersPath,
   mcpSettingsPath,
+  resolveAppDir,
   sampleDatabasePath,
   tabsPath,
   themesPath,
@@ -73,4 +74,43 @@ describe("paths", () => {
   it("builds per-connection history path", () => {
     expect(historyPath("conn-1")).toBe(`${ROOT}/history/conn-1.jsonl`);
   });
+});
+
+describe("resolveAppDir", () => {
+  const home = "C:\\Users\\me";
+
+  it.each<NodeJS.Platform>(["darwin", "linux"])(
+    "stays in ~/.config/conch on %s",
+    (platform) => {
+      expect(
+        resolveAppDir({
+          env: { LOCALAPPDATA: "C:\\Local" },
+          home: "/fake/home",
+          platform,
+        })
+      ).toBe(ROOT);
+    }
+  );
+
+  it("uses the local app data folder on Windows", () => {
+    expect(
+      resolveAppDir({
+        env: {
+          APPDATA: "C:\\Users\\me\\AppData\\Roaming",
+          LOCALAPPDATA: "D:\\Data\\Local",
+        },
+        home,
+        platform: "win32",
+      })
+    ).toBe("D:\\Data\\Local\\Conch");
+  });
+
+  it.each([undefined, "", "Local", "%LOCALAPPDATA%"])(
+    "falls back to the home folder when LOCALAPPDATA is %j",
+    (LOCALAPPDATA) => {
+      expect(
+        resolveAppDir({ env: { LOCALAPPDATA }, home, platform: "win32" })
+      ).toBe("C:\\Users\\me\\AppData\\Local\\Conch");
+    }
+  );
 });

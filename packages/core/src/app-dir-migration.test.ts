@@ -86,6 +86,17 @@ describe("migrateLegacyAppDir", () => {
     ).resolves.toBe("old");
   });
 
+  it("leaves a legacy directory alone on Windows", async () => {
+    await writeLegacy({ "widgets.enc": "w" });
+
+    await expect(migrateLegacyAppDir("win32")).resolves.toBeFalsy();
+
+    await expect(
+      fs.readFile(path.join(LEGACY_DIR, "widgets.enc"), "utf8")
+    ).resolves.toBe("w");
+    await expect(fs.access(appDir())).rejects.toThrow("ENOENT");
+  });
+
   it("does nothing on a fresh install", async () => {
     await expect(migrateLegacyAppDir()).resolves.toBeFalsy();
     await expect(fs.access(appDir())).rejects.toThrow("ENOENT");

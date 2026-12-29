@@ -1,10 +1,40 @@
 import { homedir } from "node:os";
 import path from "node:path";
 
+import type { Environment } from "./windows-paths.ts";
+
+import { isAbsoluteFilePath } from "./windows-paths.ts";
+
 const APP_DIR = ".config/conch";
+const WINDOWS_APP_DIR = "Conch";
+
+export interface AppDirHost {
+  env: Environment;
+  home: string;
+  platform: NodeJS.Platform;
+}
+
+// Local rather than roaming: the key opens on this computer only, and the
+// database files and socket must not live in a profile that syncs.
+const windowsAppDir = ({ env, home }: AppDirHost): string => {
+  const local = env.LOCALAPPDATA ?? "";
+  const base = isAbsoluteFilePath(local, "win32")
+    ? local
+    : path.win32.join(home, "AppData", "Local");
+  return path.win32.join(base, WINDOWS_APP_DIR);
+};
+
+export const resolveAppDir = (host: AppDirHost): string =>
+  host.platform === "win32"
+    ? windowsAppDir(host)
+    : path.join(host.home, APP_DIR);
 
 export function appDir(): string {
-  return path.join(homedir(), APP_DIR);
+  return resolveAppDir({
+    env: process.env,
+    home: homedir(),
+    platform: process.platform,
+  });
 }
 
 export function configPath(): string {

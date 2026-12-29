@@ -16,7 +16,13 @@ const exists = async (target: string): Promise<boolean> => {
   }
 };
 
-export async function migrateLegacyAppDir(): Promise<boolean> {
+// Conch never shipped for Windows under its old name.
+export async function migrateLegacyAppDir(
+  platform: NodeJS.Platform = process.platform
+): Promise<boolean> {
+  if (platform === "win32") {
+    return false;
+  }
   const legacyDir = path.join(homedir(), LEGACY_APP_DIR);
   const currentDir = appDir();
   if ((await exists(currentDir)) || !(await exists(legacyDir))) {

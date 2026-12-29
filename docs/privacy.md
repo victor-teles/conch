@@ -1,6 +1,6 @@
 # What leaves your Mac
 
-- **Your credentials never do.** Connections and the AI key are encrypted on disk in `~/.config/conch`. Nothing uploads them, and the AI never sees them.
+- **Your credentials never do.** Connections and the AI key are encrypted on disk in `~/.config/conch` (`%LOCALAPPDATA%\Conch` on Windows). Nothing uploads them, and the AI never sees them.
 - **When you ask a question**, the AI provider you chose receives the question, the names and types of your tables and columns, the SQL it wrote, and up to 20 rows of the result so it can title and draw the answer. With a local model through Ollama, none of this leaves your Mac.
 - **It also receives the context you gave the connection**: the table and column comments stored in your database, your notes for the AI, and up to 3 of your saved SQL widgets on that connection that match the question.
 - **Value hints send real values.** For up to 12 category columns (names like `status`, `plan` or `country`), Conch reads up to 20 distinct values from a sample of 5,000 rows and sends them with the schema. They are on by default, except for connections marked Prod. To turn them off, edit the connection, open AI context and clear "Send the values of category columns".
