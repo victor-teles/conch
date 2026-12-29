@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   createLogFile,
+  logDirFor,
   logLine,
   mirrorConsole,
   surviveUncaughtErrors,
@@ -109,5 +110,22 @@ describe("log file", () => {
       ["[crash] unhandled rejection", error],
     ]);
     print.mockRestore();
+  });
+});
+
+describe("logDirFor", () => {
+  it("uses the Logs folder of the Mac", () => {
+    expect(logDirFor("darwin", "/Users/ana")).toBe(
+      "/Users/ana/Library/Logs/Conch"
+    );
+  });
+
+  it("uses the local app data folder on Windows", () => {
+    expect(
+      logDirFor("win32", String.raw`C:\Users\ana`, String.raw`D:\Local`)
+    ).toBe(String.raw`D:\Local\Conch\Logs`);
+    expect(logDirFor("win32", String.raw`C:\Users\ana`)).toBe(
+      String.raw`C:\Users\ana\AppData\Local\Conch\Logs`
+    );
   });
 });
