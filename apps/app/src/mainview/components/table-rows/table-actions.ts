@@ -14,8 +14,10 @@ import {
 } from "lucide-react";
 
 import type { MenuAction } from "@/components/launcher/actions/menu-action";
+import type { KeyPress } from "@/lib/key-press";
 
 import { PRIMARY_KEYS } from "@/components/launcher/actions/menu-action";
+import { hasOnlyPrimary, isRemoveShortcut, primaryKey } from "@/lib/key-press";
 
 export type TableActionId =
   | "edit"
@@ -153,14 +155,6 @@ export const tableActions = ({
   ];
 };
 
-interface ActionKey {
-  key: string;
-  metaKey: boolean;
-  shiftKey: boolean;
-  ctrlKey: boolean;
-  altKey: boolean;
-}
-
 const COMMANDS: Record<string, TableActionId> = {
   Backspace: "toggle-delete",
   "[": "previous-page",
@@ -173,16 +167,21 @@ const COMMANDS: Record<string, TableActionId> = {
   z: "undo",
 };
 
-// The action a key runs on the grid, or null when the key means nothing.
-export const actionForKey = (event: ActionKey): TableActionId | null => {
-  if (event.ctrlKey || event.altKey) {
-    return null;
+const shiftedAction = (event: KeyPress): TableActionId | null => {
+  if (isRemoveShortcut(event)) {
+    return "toggle-delete";
   }
-  if (event.metaKey) {
-    if (event.shiftKey) {
-      return event.key.toLowerCase() === "c" ? "copy-row" : null;
-    }
-    return COMMANDS[event.key] ?? null;
+  return event.key.toLowerCase() === "c" ? "copy-row" : null;
+};
+
+// The action a key runs on the grid, or null when the key means nothing.
+export const actionForKey = (event: KeyPress): TableActionId | null => {
+  const key = primaryKey(event);
+  if (key !== null && hasOnlyPrimary(event)) {
+    return event.shiftKey ? shiftedAction(event) : (COMMANDS[key] ?? null);
+  }
+  if (event.metaKey || event.ctrlKey || event.altKey) {
+    return null;
   }
   if (event.key === "Enter") {
     return "edit";
@@ -192,7 +191,7 @@ export const actionForKey = (event: ActionKey): TableActionId | null => {
 
 // A character that starts typing over the cell. Space stays free, so a stray
 // one never blanks a value.
-export const typedCharacter = (event: ActionKey): string | null =>
+export const typedCharacter = (event: KeyPress): string | null =>
   event.key.length === 1 &&
   event.key !== " " &&
   !(event.metaKey || event.ctrlKey || event.altKey)

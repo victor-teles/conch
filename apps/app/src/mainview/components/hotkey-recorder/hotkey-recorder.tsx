@@ -3,7 +3,7 @@ import { useCallback } from "react";
 
 import { KeyCombo } from "@/components/launcher/key-combo";
 import { Pressable } from "@/components/motion/pressable";
-import { formatAccelerator } from "@/lib/format-accelerator";
+import { acceleratorText, formatAccelerator } from "@/lib/format-accelerator";
 import { cn } from "@/lib/utils";
 
 import type { HotkeyChangeHandler, RecorderState } from "./use-hotkey-recorder";
@@ -19,7 +19,6 @@ interface HotkeyRecorderProps {
 }
 
 const PROMPT = "Press the keys you want";
-const DEFAULT_KEYS = formatAccelerator(DEFAULT_LAUNCHER_HOTKEY).join("");
 
 const BUTTON: Record<RecorderVariant, string> = {
   settings: "min-h-8 rounded-[8px] px-1.5",
@@ -28,7 +27,7 @@ const BUTTON: Record<RecorderVariant, string> = {
 
 const keysShown = (state: RecorderState, value: string): string[] => {
   if (state.status === "recording") {
-    return state.held.map((name) => formatAccelerator(name).join(""));
+    return state.held.map((name) => acceleratorText(name));
   }
   return formatAccelerator(
     state.status === "saving" ? state.accelerator : value
@@ -62,7 +61,7 @@ function RecorderNote({ state, canReset, onReset }: RecorderNoteProps) {
       onClick={onReset}
       type="button"
     >
-      Reset to {DEFAULT_KEYS}
+      Reset to {acceleratorText(DEFAULT_LAUNCHER_HOTKEY)}
     </button>
   );
 }

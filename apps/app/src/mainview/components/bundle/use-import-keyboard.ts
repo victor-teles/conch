@@ -1,5 +1,7 @@
 import type { KeyboardEvent } from "react";
 
+import { primaryKey } from "@/lib/key-press";
+
 const ROW = "[data-import-row]";
 const ROW_FOCUS = "[data-row-focus]";
 
@@ -38,12 +40,12 @@ export const useImportKeyboard =
       );
       return;
     }
-    if (event.metaKey && event.key === "Enter") {
+    if (primaryKey(event) === "Enter") {
       event.preventDefault();
       onImport();
       return;
     }
-    if (event.metaKey && event.key.toLowerCase() === "e") {
+    if (primaryKey(event)?.toLowerCase() === "e") {
       const widgetRef = rowOf(event.target)?.dataset.widgetRef;
       if (widgetRef) {
         event.preventDefault();

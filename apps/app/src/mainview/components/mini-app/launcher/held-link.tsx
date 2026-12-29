@@ -4,6 +4,7 @@ import { useCallback } from "react";
 
 import { Pressable } from "@/components/motion/pressable";
 import { Reveal } from "@/components/motion/reveal";
+import { keyText } from "@/lib/key-labels";
 
 interface HeldLinkProps {
   url: string;
@@ -33,7 +34,7 @@ export function HeldLink({ url, onOpen, onCancel }: HeldLinkProps) {
         onClick={onOpen}
         onKeyDown={handleKeyDown}
       >
-        Open Link ↵
+        {keyText("Open Link ↵")}
       </Pressable>
     </Reveal>
   );

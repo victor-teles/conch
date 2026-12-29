@@ -2,6 +2,7 @@ import type { AiSettingsFormModel } from "@/components/launcher/views/settings/u
 
 import { AiSettingsForm } from "@/components/launcher/views/settings/ai-settings-form";
 import { StepHeading } from "@/components/welcome/step-heading";
+import { platformCopy } from "@/lib/platform-copy";
 
 interface AiStepProps {
   form: AiSettingsFormModel;
@@ -10,7 +11,9 @@ interface AiStepProps {
 export function AiStep({ form }: AiStepProps) {
   return (
     <div className="flex flex-col gap-5">
-      <StepHeading description="Pick a provider and paste a key, or run a local model. The key is encrypted on this Mac.">
+      <StepHeading
+        description={`Pick a provider and paste a key, or run a local model. The key is encrypted on ${platformCopy().thisComputer}.`}
+      >
         Choose how Conch writes SQL
       </StepHeading>
       <div className="-mx-4">

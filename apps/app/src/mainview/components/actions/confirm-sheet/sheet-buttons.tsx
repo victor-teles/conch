@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef } from "react";
 import { KeyCombo } from "@/components/launcher/key-combo";
 import { Pressable } from "@/components/motion/pressable";
 import { SwapText } from "@/components/motion/swap-text";
+import { ariaKeys } from "@/lib/key-labels";
 import { useMotionPreset } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
@@ -64,7 +65,7 @@ export function SheetButtons({
         >
           <Pressable
             aria-disabled={!enabled || state === "running"}
-            aria-keyshortcuts="Meta+Enter"
+            aria-keyshortcuts={ariaKeys("Meta+Enter")}
             className={cn(
               BUTTON,
               "bg-warning-ink text-background hover:opacity-90"

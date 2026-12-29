@@ -9,6 +9,7 @@ import { runExportAction } from "@/components/result-actions/use-result-export";
 import { useMenuBarToggle } from "@/components/watches/use-menu-bar-toggle";
 import { useArmedConfirm } from "@/hooks/use-armed-confirm";
 import { copyText } from "@/lib/clipboard";
+import { platformCopy } from "@/lib/platform-copy";
 
 import type { WidgetAction } from "./widget-actions";
 
@@ -100,7 +101,8 @@ export const useWidgetMenu = ({
         }
         case "menu-bar": {
           const pinned = await toggleMenuBar(widget);
-          announce(pinned ? "In the menu bar" : "Removed from the menu bar");
+          const { tray } = platformCopy();
+          announce(pinned ? `In the ${tray}` : `Removed from the ${tray}`);
           break;
         }
         case "rename": {

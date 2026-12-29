@@ -4,6 +4,8 @@ import { useCallback } from "react";
 
 import type { CardViewKind } from "@/lib/card-data";
 
+import { primaryKey } from "@/lib/key-press";
+
 interface UseAskKeyboardOptions {
   busy: boolean;
   views: readonly CardViewKind[];
@@ -48,15 +50,16 @@ export const useAskKeyboard = ({
         onCancel();
         return;
       }
-      if (!event.metaKey) {
+      const key = primaryKey(event);
+      if (key === null) {
         return;
       }
-      if (event.key === "c" && !hasTextSelection(event.target)) {
+      if (key === "c" && !hasTextSelection(event.target)) {
         event.preventDefault();
         onCopySql();
         return;
       }
-      if (event.key.toLowerCase() === "s") {
+      if (key.toLowerCase() === "s") {
         event.preventDefault();
         if (event.shiftKey) {
           onFindInputs();
@@ -65,27 +68,27 @@ export const useAskKeyboard = ({
         }
         return;
       }
-      if (event.key === "k") {
+      if (key === "k") {
         event.preventDefault();
         onToggleActions();
         return;
       }
-      if (event.key.toLowerCase() === "e" && event.shiftKey) {
+      if (key.toLowerCase() === "e" && event.shiftKey) {
         event.preventDefault();
         onEditSql?.();
         return;
       }
-      if (event.key === "e") {
+      if (key === "e") {
         event.preventDefault();
         onToggleSql();
         return;
       }
-      if (event.key === "d") {
+      if (key === "d") {
         event.preventDefault();
         onToggleDrill();
         return;
       }
-      const view = views[Number(event.key) - 1];
+      const view = views[Number(key) - 1];
       if (view) {
         event.preventDefault();
         onSelectView(view);

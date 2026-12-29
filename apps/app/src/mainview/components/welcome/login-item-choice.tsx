@@ -2,7 +2,7 @@ import type { LoginItemStatus } from "@conch/rpc";
 
 import { OpenLoginItemsButton } from "@/components/login-item/open-login-items-button";
 import {
-  APPROVAL_NOTE,
+  approvalNote,
   UNAVAILABLE_NOTE,
 } from "@/components/login-item/use-login-item";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -21,7 +21,7 @@ interface LoginItemChoiceProps {
 
 const noteOf = (status: LoginItemStatus | null): string => {
   if (status === "requires-approval") {
-    return APPROVAL_NOTE;
+    return approvalNote();
   }
   return status === "unavailable"
     ? UNAVAILABLE_NOTE

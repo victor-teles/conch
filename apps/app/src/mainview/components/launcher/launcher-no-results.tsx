@@ -1,4 +1,5 @@
 import { Reveal } from "@/components/motion/reveal";
+import { keyText } from "@/lib/key-labels";
 
 interface LauncherNoResultsProps {
   query: string;
@@ -11,7 +12,7 @@ export function LauncherNoResults({ query }: LauncherNoResultsProps) {
         No matches for “{query.trim()}”
       </p>
       <p className="type-meta text-panel-muted">
-        Try a shorter word, or press esc to clear.
+        {keyText("Try a shorter word, or press esc to clear.")}
       </p>
     </Reveal>
   );

@@ -2,6 +2,8 @@ import type { KeyboardEvent, MouseEvent } from "react";
 
 import { useRef } from "react";
 
+import { hasPrimary } from "@/lib/key-press";
+
 import { useRowSelectionTarget } from "./row-selection";
 
 const STEPS: Partial<Record<string, number>> = { ArrowDown: 1, ArrowUp: -1 };
@@ -35,7 +37,7 @@ export const useSelectableRows = (rowCount: number) => {
       },
       onKeyDown: (event: KeyboardEvent<HTMLTableRowElement>) => {
         const step = STEPS[event.key];
-        if (step === undefined || event.metaKey) {
+        if (step === undefined || hasPrimary(event)) {
           return;
         }
         event.preventDefault();

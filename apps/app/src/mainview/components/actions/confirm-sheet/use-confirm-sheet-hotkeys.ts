@@ -1,5 +1,8 @@
 import type { KeyboardEvent } from "react";
 
+import { blockBrowserShortcut } from "@/lib/browser-shortcuts";
+import { primaryKey } from "@/lib/key-press";
+
 const FOCUSABLE =
   'button:not([disabled]), [href], input, textarea, select, [tabindex="0"]';
 
@@ -43,13 +46,15 @@ export const useConfirmSheetHotkeys =
       trapTab(event);
       return;
     }
-    if (event.key === "Enter" && event.metaKey) {
+    const key = primaryKey(event);
+    if (key === "Enter") {
       event.preventDefault();
       onConfirm?.();
       return;
     }
-    if (event.key === "c" && event.metaKey && onCopy) {
+    if (key === "c" && onCopy) {
       event.preventDefault();
       onCopy();
     }
+    blockBrowserShortcut(event);
   };

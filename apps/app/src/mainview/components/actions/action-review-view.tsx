@@ -11,6 +11,7 @@ import { Reveal } from "@/components/motion/reveal";
 import { SwapText } from "@/components/motion/swap-text";
 import { getErrorMessage } from "@/lib/error-message";
 import { saveAction } from "@/lib/ipc";
+import { primaryKey } from "@/lib/key-press";
 
 import { announceActionsChanged } from "./actions-changed";
 import { ConfirmBody } from "./confirm-sheet/confirm-body";
@@ -82,7 +83,7 @@ export function ActionReviewView({
 
   const handleKeyDown = useCallback(
     (event: KeyboardEvent<HTMLDivElement>) => {
-      if (event.key === "Enter" && event.metaKey && save.status !== "saving") {
+      if (primaryKey(event) === "Enter" && save.status !== "saving") {
         event.preventDefault();
         handleSave();
       }

@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { useArmedConfirm } from "@/hooks/use-armed-confirm";
 import { copyText } from "@/lib/clipboard";
+import { hasPrimary, primaryKey } from "@/lib/key-press";
 
 import type { EditorExit } from "./cell-editor";
 import type { TableActionId } from "./table-actions";
@@ -114,7 +115,7 @@ export const useTableCommands = ({
     if (event.defaultPrevented || busy) {
       return;
     }
-    if (event.metaKey && event.key === "k") {
+    if (primaryKey(event) === "k") {
       event.preventDefault();
       onOpenMenu();
       return;
@@ -132,7 +133,7 @@ export const useTableCommands = ({
       leave();
       return;
     }
-    if (event.target instanceof HTMLButtonElement && !event.metaKey) {
+    if (event.target instanceof HTMLButtonElement && !hasPrimary(event)) {
       return;
     }
     if (action) {

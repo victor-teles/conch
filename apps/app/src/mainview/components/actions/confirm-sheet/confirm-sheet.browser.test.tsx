@@ -4,6 +4,7 @@ import { userEvent } from "vitest/browser";
 
 import type { SheetState } from "@/components/actions/action-run-reducer";
 
+import { setPlatform } from "@/lib/platform";
 import { httpPreview, mcpPreview, sqlPreview } from "@/test/action-fixtures";
 import { wait } from "@/test/wait";
 
@@ -226,5 +227,39 @@ describe("confirmSheet", () => {
     await expect.element(screen.getByRole("alert")).toHaveTextContent(message);
     await expect.element(screen.getByText(code)).toBeVisible();
     expect(screen.container).toMatchSnapshot();
+  });
+});
+
+describe("confirmSheet on Windows", () => {
+  it("confirms with Ctrl+Enter and says so", async () => {
+    setPlatform("windows");
+    const { onConfirm, screen } = renderSheet(confirm());
+    const button = screen.getByTestId("confirm-write");
+    await expect
+      .element(button)
+      .toHaveAttribute("aria-keyshortcuts", "Control+Enter");
+    await expect
+      .element(button.getByLabelText("Ctrl Enter", { exact: true }))
+      .toBeVisible();
+    await wait(CONFIRM_ENABLE_MS + 50);
+    await userEvent.keyboard("{Meta>}{Enter}{/Meta}");
+    expect(onConfirm).not.toHaveBeenCalled();
+    await userEvent.keyboard("{Control>}{Enter}{/Control}");
+    expect(onConfirm).toHaveBeenCalledOnce();
+  });
+
+  it("keeps a browser reload away from an open sheet", async () => {
+    setPlatform("windows");
+    const { screen } = renderSheet(confirm());
+    const cancel = screen.getByRole("button", { name: /Cancel/ });
+    await expect.element(cancel).toHaveFocus();
+    const reload = new KeyboardEvent("keydown", {
+      bubbles: true,
+      cancelable: true,
+      ctrlKey: true,
+      key: "r",
+    });
+    cancel.element().dispatchEvent(reload);
+    expect(reload.defaultPrevented).toBeTruthy();
   });
 });

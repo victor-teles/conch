@@ -9,6 +9,7 @@ import { ProgressHairline } from "@/components/motion/progress-hairline";
 import { Reveal } from "@/components/motion/reveal";
 import { useDelayedVisibility } from "@/hooks/use-delayed-visibility";
 import { viewKindOf } from "@/lib/card-data";
+import { keyText } from "@/lib/key-labels";
 import { useMotionPreset } from "@/lib/motion";
 
 import type { PreviewState } from "./use-source-draft";
@@ -31,7 +32,7 @@ export function DraftPreview({ preview, onRetry }: DraftPreviewProps) {
   if (preview.status === "idle") {
     return (
       <p className="px-4 py-3 type-meta text-panel-muted">
-        Preview with ⌘↵ to see the card this call makes.
+        {keyText("Preview with ⌘↵ to see the card this call makes.")}
       </p>
     );
   }

@@ -3,7 +3,9 @@ import type { ChangeEvent, FocusEvent, KeyboardEvent, RefObject } from "react";
 import { motion } from "motion/react";
 import { Fragment, useCallback, useId, useLayoutEffect, useRef } from "react";
 
+import { primaryKey } from "@/lib/key-press";
 import { useMotionPreset } from "@/lib/motion";
+import { isMac } from "@/lib/platform";
 import { cn } from "@/lib/utils";
 
 import type { MenuAction } from "./menu-action";
@@ -89,7 +91,7 @@ export function ActionsMenu<A extends MenuAction>({
 
   const handleKeyDown = useCallback(
     (event: KeyboardEvent<HTMLDivElement>) => {
-      const toggled = event.key === "k" && event.metaKey;
+      const toggled = primaryKey(event) === "k";
       if (event.key === "Tab" || toggled) {
         event.preventDefault();
         onClose();
@@ -123,7 +125,8 @@ export function ActionsMenu<A extends MenuAction>({
     <motion.div
       animate={{ opacity: 1, scale: 1 }}
       className={cn(
-        "absolute right-2 bottom-2 z-30 w-64 rounded-[12px] popover-material p-1.5 outline-none",
+        "absolute right-2 bottom-2 z-30 rounded-[12px] popover-material p-1.5 outline-none",
+        isMac() ? "w-64" : "w-72",
         className
       )}
       data-slot="actions-panel"

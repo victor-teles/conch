@@ -5,6 +5,7 @@ import { AnimatePresence } from "motion/react";
 import { LauncherInput } from "@/components/launcher/launcher-input";
 import { ProgressHairline } from "@/components/motion/progress-hairline";
 import { SwapText } from "@/components/motion/swap-text";
+import { hasPrimary } from "@/lib/key-press";
 
 import type { ProposalState } from "./use-source-draft";
 
@@ -39,7 +40,7 @@ export function DraftHeader({
 }: DraftHeaderProps) {
   const status = statusOf(proposal);
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === "Enter" && !(event.metaKey || event.altKey)) {
+    if (event.key === "Enter" && !(hasPrimary(event) || event.altKey)) {
       event.preventDefault();
       onPropose();
     }

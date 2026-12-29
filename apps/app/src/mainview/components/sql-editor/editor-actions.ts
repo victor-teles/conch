@@ -9,8 +9,10 @@ import {
 } from "lucide-react";
 
 import type { MenuAction } from "@/components/launcher/actions/menu-action";
+import type { KeyPress } from "@/lib/key-press";
 
 import { SECOND_KEYS } from "@/components/launcher/actions/menu-action";
+import { hasOnlyPrimary, primaryKey } from "@/lib/key-press";
 
 export type EditorActionId =
   | "run"
@@ -86,14 +88,6 @@ export const editorActions = ({
   ];
 };
 
-interface ActionKey {
-  key: string;
-  metaKey: boolean;
-  shiftKey: boolean;
-  ctrlKey: boolean;
-  altKey: boolean;
-}
-
 export type EditorKey =
   | { kind: "action"; id: EditorActionId }
   | { kind: "menu" }
@@ -111,14 +105,15 @@ const SHIFTED: Record<string, EditorKey> = {
 };
 
 // What a ⌘ key does here, before the editor sees it.
-export const editorKey = (event: ActionKey): EditorKey | null => {
-  if (!event.metaKey || event.ctrlKey || event.altKey) {
+export const editorKey = (event: KeyPress): EditorKey | null => {
+  const key = primaryKey(event);
+  if (key === null || !hasOnlyPrimary(event)) {
     return null;
   }
   if (event.shiftKey) {
-    return SHIFTED[event.key] ?? SHIFTED[event.key.toLowerCase()] ?? null;
+    return SHIFTED[key] ?? SHIFTED[key.toLowerCase()] ?? null;
   }
-  return /^[1-9]$/.test(event.key)
-    ? { index: Number(event.key) - 1, kind: "result" }
-    : (PLAIN[event.key] ?? null);
+  return /^[1-9]$/.test(key)
+    ? { index: Number(key) - 1, kind: "result" }
+    : (PLAIN[key] ?? null);
 };

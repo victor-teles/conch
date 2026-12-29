@@ -1,5 +1,7 @@
 import type { KeyboardEvent } from "react";
 
+import { primaryKey } from "@/lib/key-press";
+
 interface UseThemeEditHotkeysOptions {
   onSave: () => void;
   onBack: () => void;
@@ -12,7 +14,7 @@ const inPopover = (target: EventTarget) =>
 export const useThemeEditHotkeys =
   ({ onSave, onBack }: UseThemeEditHotkeysOptions) =>
   (event: KeyboardEvent<HTMLElement>) => {
-    if (event.metaKey && event.key === "s") {
+    if (primaryKey(event) === "s") {
       event.preventDefault();
       onSave();
       return;

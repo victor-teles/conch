@@ -6,6 +6,7 @@ import { useCallback } from "react";
 import { KeyCombo } from "@/components/launcher/key-combo";
 import { SwapText } from "@/components/motion/swap-text";
 import { CONFIRM_WINDOW_MS } from "@/hooks/use-armed-confirm";
+import { keyText } from "@/lib/key-labels";
 import { useMotionPreset } from "@/lib/motion";
 import { isPointerTravel } from "@/lib/pointer-travel";
 import { cn } from "@/lib/utils";
@@ -71,7 +72,7 @@ export function ActionMenuItem<A extends MenuAction>({
     <motion.div
       aria-disabled={action.disabled}
       aria-label={
-        armed ? `${action.label}: ${DELETE_CONFIRM_LABEL}` : undefined
+        armed ? `${action.label}: ${keyText(DELETE_CONFIRM_LABEL)}` : undefined
       }
       className={cn(
         "relative flex h-8 cursor-default items-center gap-2.5 px-2.5 type-body",
@@ -108,7 +109,7 @@ export function ActionMenuItem<A extends MenuAction>({
             ? "relative max-w-[60%] min-w-0 shrink-0 truncate"
             : "relative min-w-0 flex-1 truncate"
         }
-        value={armed ? DELETE_CONFIRM_LABEL : action.label}
+        value={armed ? keyText(DELETE_CONFIRM_LABEL) : action.label}
       />
       {action.detail ? (
         <span

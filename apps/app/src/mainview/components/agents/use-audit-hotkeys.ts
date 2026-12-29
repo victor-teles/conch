@@ -2,6 +2,8 @@ import type { KeyboardEvent } from "react";
 
 import { useCallback } from "react";
 
+import { primaryKey } from "@/lib/key-press";
+
 interface UseAuditHotkeysOptions {
   move: (delta: number) => void;
   onCopy: () => void;
@@ -18,7 +20,7 @@ export const useAuditHotkeys = ({
       if (event.target !== event.currentTarget) {
         return;
       }
-      if (event.metaKey && event.key === "k") {
+      if (primaryKey(event) === "k") {
         event.preventDefault();
         onToggleMenu();
         return;

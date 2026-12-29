@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent } from "react";
 
 import { matchesAccelerator } from "@/lib/accelerator";
+import { primaryKey } from "@/lib/key-press";
 
 interface MiniAppHotkeys {
   launcherHotkey: string | null;
@@ -35,10 +36,7 @@ export const useMiniAppHotkeys = ({
       onEscape();
       return;
     }
-    if (!event.metaKey) {
-      return;
-    }
-    const key = event.key.toLowerCase();
+    const key = primaryKey(event)?.toLowerCase();
     if (key === "r") {
       event.preventDefault();
       onRefresh();

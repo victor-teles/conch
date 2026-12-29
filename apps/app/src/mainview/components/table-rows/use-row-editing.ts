@@ -1,5 +1,7 @@
 import type { TableColumn, TablePage } from "@/lib/ipc";
 
+import { keyText } from "@/lib/key-labels";
+
 import type { CellText } from "./cell-text";
 import type { GridCell } from "./grid-cursor";
 import type { EditState } from "./row-edits";
@@ -57,7 +59,7 @@ export const useRowEditing = ({
       return null;
     }
     if (rowStatus(edits, cell.row) === "deleted") {
-      announce("This row will be deleted. Press ⌘⌫ to keep it.");
+      announce(keyText("This row will be deleted. Press ⌘⌫ to keep it."));
       return null;
     }
     return column;
