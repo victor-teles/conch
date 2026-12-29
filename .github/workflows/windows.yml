@@ -2,6 +2,12 @@ name: Windows build
 
 on:
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      version:
+        description: Version to stamp into the build, from the release tag
+        required: true
+        type: string
   pull_request:
     branches: [main]
     paths:
@@ -10,8 +16,10 @@ on:
       - "apps/app/**"
       - "packages/**"
 
+# Not github.workflow: in a release that is the caller's name, and its group
+# would cancel the release itself.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: windows-build-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -93,6 +101,13 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
+      - name: Stamp the release version
+        if: inputs.version != ''
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          sed -i "s/version: \"[^\"]*\"/version: \"$VERSION\"/" apps/app/electrobun.config.ts
+
       - name: Build workspace packages
         run: bun run build
 
@@ -167,6 +182,18 @@ jobs:
           -Bundle "$PWD/artifacts/$env:BUNDLE"
           -InstallerZip "$PWD/artifacts/$env:INSTALLER"
           -OutDir "$PWD/smoke-results"
+
+      # Last, so a release only finds these files after the app has been used.
+      - name: Hand the files to the release
+        if: inputs.version != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-release
+          path: |
+            apps/app/artifacts/canary-win-x64-*
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 1
 
       # The log and screenshots only: never the key or the encrypted files.
       - name: Upload the smoke test results

@@ -1,6 +1,6 @@
 # Releasing Conch
 
-A release starts when you push a tag. The [Release workflow](.github/workflows/release.yml) builds the macOS app for Apple Silicon and Intel, publishes the installers and updates the feed that installed copies read.
+A release starts when you push a tag. The [Release workflow](.github/workflows/release.yml) builds the macOS app for Apple Silicon and Intel, publishes the installers and updates the feed that installed copies read. A beta also gets a Windows x64 installer.
 
 ## Channels
 
@@ -36,6 +36,12 @@ base64 -i AuthKey_<id>.p8 | gh secret set APPLE_API_KEY_P8
 ```
 
 The current certificate expires on 2028-01-27. Before then, create a new one at developer.apple.com and replace the first two secrets. Copies already released keep working, because each signature carries a timestamp.
+
+### Windows
+
+Windows builds are not signed yet, so only a beta includes one and Windows warns about an unknown publisher. The release runs the [Windows build](.github/workflows/windows.yml) with the tag's version. It publishes `Conch_<version>_windows_x64.zip` only after the tests pass and the built app has been started and used on the runner. A Windows failure does not stop the macOS installers.
+
+To try a build before a release, download the `Conch_<version>_windows_x64_unsigned` artifact from the "Windows build" run of a pull request.
 
 ### Homebrew
 
