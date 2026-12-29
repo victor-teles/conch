@@ -21,6 +21,7 @@ import { PanelRenderer } from "@/components/mini-app/panel-renderer";
 import { MiniAppReviewSheet } from "@/components/mini-app/review/mini-app-review-sheet";
 import { useMiniAppRuns } from "@/components/mini-app/use-mini-app-runs";
 import { useSources } from "@/components/sources/sources-provider";
+import { keyText } from "@/lib/key-labels";
 
 import type { GenerationRequest } from "./use-mini-app-generation";
 
@@ -152,7 +153,7 @@ export function GenerateSession({ request, handlers }: GenerateSessionProps) {
   return (
     <>
       <GenerateHeader
-        detail={state.detail}
+        detail={keyText(state.detail)}
         prompt={request.prompt}
         status={state.status}
       />
@@ -207,7 +208,7 @@ export function GenerateSession({ request, handlers }: GenerateSessionProps) {
         actionLabel={action?.label ?? null}
         status={
           <span role="status">
-            {saved ? "Saved · ↵ to open" : state.detail}
+            {keyText(saved ? "Saved · ↵ to open" : state.detail)}
           </span>
         }
       />

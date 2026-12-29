@@ -6,6 +6,7 @@ import type { DatabaseConnection } from "@/lib/connections";
 import type { RecentAsk } from "@/lib/ipc";
 
 import { optionId } from "@/components/launcher/launcher-row";
+import { setPlatform } from "@/lib/platform";
 import { makeConnection } from "@/test/connection-fixture";
 import { mockLauncherIpc, renderWithConnections } from "@/test/launcher-ipc";
 import { makeRecent, makeWidget } from "@/test/widget-fixtures";
@@ -473,5 +474,23 @@ describe.each([
     await expect.poll(() => ipc.clearRecentAsks).toHaveBeenCalledOnce();
     await expect.element(screen.getByText("No asks yet.")).toBeVisible();
     await expect.element(page.getByText("History cleared")).toBeVisible();
+  });
+});
+
+describe("historyView on Windows", () => {
+  it("scopes with Ctrl+P and removes with Ctrl+Shift+X, not on cut", async () => {
+    setPlatform("windows");
+    const { input, ipc, screen } = setup();
+    await ready(screen);
+    await userEvent.keyboard("{Control>}p{/Control}");
+    await expect.element(scopeOption(screen, "analytics")).toBeVisible();
+    await userEvent.keyboard("{Escape}");
+    await expect.element(input).toHaveFocus();
+    await userEvent.keyboard("{Control>}x{/Control}");
+    expect(ipc.deleteRecentAsk).not.toHaveBeenCalled();
+    await userEvent.keyboard("{Control>}{Shift>}X{/Shift}{/Control}");
+    await expect
+      .poll(() => ipc.deleteRecentAsk.mock.calls)
+      .toStrictEqual([[{ askId: SIGNUPS.id }]]);
   });
 });

@@ -7,13 +7,26 @@ import ReactDOM from "react-dom/client";
 
 import { CrashView } from "./components/crash/crash-view";
 import Loader from "./components/loader";
-import { isMacOS } from "./lib/ipc";
+import { guardBrowserShortcuts } from "./lib/browser-shortcuts";
+import { isElectrobunHost } from "./lib/ipc";
+import { isMac, readPlatform, setPlatform } from "./lib/platform";
 import { reportError, reportWindowErrors } from "./lib/report-error";
 import { initTheme } from "./lib/theme/theme-store";
 import { routeTree } from "./routeTree.gen";
 
-if (isMacOS()) {
+// oxlint-disable-next-line jest/require-hook -- the first render already names keys
+setPlatform(
+  readPlatform({
+    isDesktopApp: isElectrobunHost(),
+    isDev: import.meta.env.DEV,
+    search: window.location.search,
+    userAgent: navigator.userAgent,
+  })
+);
+if (isMac()) {
   document.documentElement.dataset.platform = "macos";
+} else {
+  guardBrowserShortcuts(window);
 }
 
 // oxlint-disable-next-line jest/require-hook -- applies the cached theme before the first paint

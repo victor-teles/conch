@@ -7,6 +7,9 @@ import { useCallback, useState } from "react";
 import type { MiniAppDraft } from "@/lib/ipc";
 
 import { Pressable } from "@/components/motion/pressable";
+import { blockBrowserShortcut } from "@/lib/browser-shortcuts";
+import { keyText } from "@/lib/key-labels";
+import { primaryKey } from "@/lib/key-press";
 import { useMotionPreset } from "@/lib/motion";
 
 import type { ReviewGate } from "./review-action-row";
@@ -88,10 +91,11 @@ export function MiniAppReviewSheet({
       if (event.key === "Escape") {
         event.preventDefault();
         onClose();
-      } else if (event.key === "Enter" && event.metaKey) {
+      } else if (primaryKey(event) === "Enter") {
         event.preventDefault();
         save();
       }
+      blockBrowserShortcut(event);
     },
     [onClose, save]
   );
@@ -149,7 +153,7 @@ export function MiniAppReviewSheet({
         className="ml-auto h-8 rounded-[8px] bg-primary px-3 type-body text-primary-foreground aria-disabled:opacity-50"
         onClick={save}
       >
-        {status.saving ? "Saving…" : "Save App ⌘↵"}
+        {status.saving ? "Saving…" : keyText("Save App ⌘↵")}
       </Pressable>
     </motion.section>
   );

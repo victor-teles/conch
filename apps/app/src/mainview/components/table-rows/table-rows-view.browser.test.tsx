@@ -11,6 +11,7 @@ import { page, userEvent } from "vitest/browser";
 
 import { CONFIRM_ENABLE_MS } from "@/components/actions/confirm-sheet/use-enabled-after";
 import { createTableEmulator } from "@/lib/browser-table-stub";
+import { setPlatform } from "@/lib/platform";
 import { makeConnection } from "@/test/connection-fixture";
 import { mockLauncherIpc, renderWithConnections } from "@/test/launcher-ipc";
 import { wait } from "@/test/wait";
@@ -382,5 +383,37 @@ describe("table actions menu", () => {
     await userEvent.keyboard("{Escape}");
     await expect.element(view.grid).toHaveFocus();
     expect(view.onBack).not.toHaveBeenCalled();
+  });
+});
+
+describe("table rows on Windows", () => {
+  it("deletes a row with Ctrl+Shift+X and saves with Ctrl+S", async () => {
+    setPlatform("windows");
+    const view = await ready();
+    await expect
+      .element(view.screen.getByLabelText("Ctrl F", { exact: true }))
+      .toBeVisible();
+    await userEvent.keyboard("{Control>}x{/Control}");
+    await status(view, "Rows 1–100, more below");
+    await userEvent.keyboard("{Control>}{Shift>}X{/Shift}{/Control}");
+    await status(view, "1 unsaved change");
+    await userEvent.keyboard("{Enter}");
+    await status(
+      view,
+      "This row will be deleted. Press Ctrl+Shift+X to keep it."
+    );
+    await expect
+      .element(view.screen.getByLabelText("Ctrl S", { exact: true }))
+      .toBeVisible();
+    await userEvent.keyboard("{Control>}s{/Control}");
+    await expect
+      .element(view.screen.getByRole("alertdialog"))
+      .toHaveTextContent("Run writeCtrlEnter");
+    await wait(CONFIRM_ENABLE_MS + 50);
+    await userEvent.keyboard("{Control>}{Enter}{/Control}");
+    await expect
+      .element(view.screen.getByRole("alertdialog"))
+      .not.toBeInTheDocument();
+    expect(sentChanges(view)).toHaveLength(1);
   });
 });

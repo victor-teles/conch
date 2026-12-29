@@ -6,6 +6,7 @@ import { Reveal } from "@/components/motion/reveal";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useDelayedVisibility } from "@/hooks/use-delayed-visibility";
 import { useMotionPreset } from "@/lib/motion";
+import { platformCopy } from "@/lib/platform-copy";
 
 export const AGENTS_EXPLAINER =
   "Claude Code, Cursor and other MCP clients on this Mac can list your connections, read schemas, ask questions and run saved widgets through Conch. Every tool is read-only, agents only see the connections you choose, passwords never leave Conch, and every call is logged.";
@@ -24,7 +25,9 @@ export function AgentsExplainer({ onTurnOn }: { onTurnOn: () => void }) {
           : { opacity: 0, scale: 0.98, transition: fadeOut }
       }
     >
-      <p className="type-body text-panel-muted">{AGENTS_EXPLAINER}</p>
+      <p className="type-body text-panel-muted">
+        {AGENTS_EXPLAINER.replace("this Mac", platformCopy().thisComputer)}
+      </p>
       <Pressable className={BUTTON} onClick={onTurnOn}>
         Turn on
       </Pressable>

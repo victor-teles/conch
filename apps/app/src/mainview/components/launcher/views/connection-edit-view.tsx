@@ -12,13 +12,15 @@ import { useConnections } from "@/components/launcher/connections/connections-pr
 import { LauncherFooter } from "@/components/launcher/launcher-footer";
 import { ViewHeader } from "@/components/launcher/view-header";
 import { CheckDraw } from "@/components/motion/check-draw";
+import { keyText } from "@/lib/key-labels";
+import { primaryKey } from "@/lib/key-press";
 import { useMotionPreset } from "@/lib/motion";
 
 export const POP_AFTER_SAVE_MS = 450;
 const SUBMIT_KEYS = ["⌘", "↩"] as const;
 
 const isSubmitShortcut = (event: KeyboardEvent) =>
-  event.key === "Enter" && event.metaKey;
+  primaryKey(event) === "Enter";
 
 const saveLabel = (missing: boolean, saved: boolean): string | null => {
   if (missing) {
@@ -118,7 +120,11 @@ export function ConnectionEditView({
         actionKeys={SUBMIT_KEYS}
         actionLabel={saveLabel(missing, isSaved)}
         status={
-          isSaved ? <CheckDraw label="Saved" /> : <span>esc to go back</span>
+          isSaved ? (
+            <CheckDraw label="Saved" />
+          ) : (
+            <span>{keyText("esc to go back")}</span>
+          )
         }
       />
     </div>

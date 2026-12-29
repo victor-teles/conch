@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent } from "react";
 
 import { matchesAccelerator } from "@/lib/accelerator";
+import { primaryKey } from "@/lib/key-press";
 
 interface UseLauncherHotkeysOptions {
   depth: number;
@@ -43,7 +44,7 @@ export const useLauncherHotkeys = ({
       onDismiss();
       return;
     }
-    if (event.key === "," && event.metaKey) {
+    if (primaryKey(event) === ",") {
       event.preventDefault();
       onOpenSettings();
     }

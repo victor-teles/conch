@@ -10,6 +10,7 @@ import { LauncherFooter } from "@/components/launcher/launcher-footer";
 import { ViewHeader } from "@/components/launcher/view-header";
 import { SwapText } from "@/components/motion/swap-text";
 import { getErrorMessage } from "@/lib/error-message";
+import { primaryKey } from "@/lib/key-press";
 
 import { InputReviewRow } from "./input-review-row";
 import { useWidgets } from "./widgets-provider";
@@ -101,7 +102,7 @@ export function WidgetInputsView({
 
   const handleKeyDown = useCallback(
     (event: KeyboardEvent<HTMLDivElement>) => {
-      if (event.key === "Enter" && event.metaKey) {
+      if (primaryKey(event) === "Enter") {
         event.preventDefault();
         submit();
       }

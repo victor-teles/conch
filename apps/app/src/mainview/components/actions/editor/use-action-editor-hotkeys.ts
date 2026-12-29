@@ -1,5 +1,7 @@
 import type { KeyboardEvent } from "react";
 
+import { primaryKey } from "@/lib/key-press";
+
 interface EditorKeys {
   onSubmit: () => void;
   onSuggest: () => void;
@@ -9,13 +11,11 @@ interface EditorKeys {
 export const useActionEditorHotkeys =
   ({ onSubmit, onSuggest }: EditorKeys) =>
   (event: KeyboardEvent<HTMLElement>) => {
-    if (!event.metaKey) {
-      return;
-    }
-    if (event.key === "Enter") {
+    const key = primaryKey(event);
+    if (key === "Enter") {
       event.preventDefault();
       onSubmit();
-    } else if (event.shiftKey && event.key.toLowerCase() === "s") {
+    } else if (event.shiftKey && key?.toLowerCase() === "s") {
       event.preventDefault();
       onSuggest();
     }

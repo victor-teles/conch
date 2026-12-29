@@ -33,6 +33,7 @@ import {
   useWatches,
   watchForWidget,
 } from "@/components/watches/watches-provider";
+import { primaryKey } from "@/lib/key-press";
 
 import type { WidgetAction } from "./widget-actions";
 
@@ -241,13 +242,11 @@ function WidgetRunPanel({
         run(values);
         return;
       }
-      if (!event.metaKey) {
-        return;
-      }
-      if (event.key === "k") {
+      const key = primaryKey(event);
+      if (key === "k") {
         event.preventDefault();
         toggle();
-      } else if (event.key === "c" && !hasTextSelection()) {
+      } else if (key === "c" && !hasTextSelection()) {
         event.preventDefault();
         copySql();
       }

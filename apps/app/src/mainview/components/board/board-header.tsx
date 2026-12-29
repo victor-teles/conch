@@ -10,6 +10,7 @@ import { KeyCombo } from "@/components/launcher/key-combo";
 import { Pressable } from "@/components/motion/pressable";
 import { SwapText } from "@/components/motion/swap-text";
 import { useNow } from "@/hooks/use-now";
+import { ariaKeys } from "@/lib/key-labels";
 import { cn } from "@/lib/utils";
 
 import { updatedLabel } from "./board-inputs";
@@ -145,7 +146,7 @@ export function BoardHeader({
           ))}
         </select>
         <Pressable
-          aria-keyshortcuts="Meta+R"
+          aria-keyshortcuts={ariaKeys("Meta+R")}
           aria-label="Refresh now"
           className="flex h-7 items-center gap-1.5 rounded-[7px] px-2 type-meta text-panel-muted hover:bg-row-hover hover:text-foreground"
           onClick={onRefresh}
@@ -154,7 +155,7 @@ export function BoardHeader({
           <KeyCombo keys={["⌘", "R"]} />
         </Pressable>
         <Pressable
-          aria-keyshortcuts="Meta+E"
+          aria-keyshortcuts={ariaKeys("Meta+E")}
           aria-pressed={editing}
           className={cn(
             "flex h-7 items-center gap-1.5 rounded-[7px] px-2 type-meta hover:bg-row-hover",

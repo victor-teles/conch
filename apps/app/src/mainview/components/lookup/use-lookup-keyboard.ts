@@ -2,6 +2,8 @@ import type { KeyboardEvent } from "react";
 
 import { useCallback } from "react";
 
+import { primaryKey } from "@/lib/key-press";
+
 interface UseLookupKeyboardOptions {
   searching: boolean;
   move: (delta: number) => void;
@@ -40,7 +42,7 @@ export const useLookupKeyboard = ({
         onOpen();
         return;
       }
-      if (event.key === "c" && event.metaKey) {
+      if (primaryKey(event) === "c") {
         event.preventDefault();
         onCopy();
       }

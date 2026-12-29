@@ -7,6 +7,7 @@ import type { DatabaseType } from "@/lib/connections";
 import { DATABASE_OPTIONS } from "@/components/connection-form/constants";
 import { DATABASE_ICON_MAP } from "@/components/icons/database-icons";
 import { Pressable } from "@/components/motion/pressable";
+import { hasPrimary } from "@/lib/key-press";
 
 const COLUMNS = 4;
 
@@ -82,7 +83,7 @@ export function EngineGrid({ onChoose }: EngineGridProps) {
   const handleKeyDown = useCallback(
     (event: KeyboardEvent<HTMLDivElement>) => {
       const move = MOVES[event.key];
-      if (move === undefined || event.altKey || event.metaKey) {
+      if (move === undefined || event.altKey || hasPrimary(event)) {
         return;
       }
       event.preventDefault();

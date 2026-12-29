@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { setPlatform } from "@/lib/platform";
+
 import type { TableActionContext } from "./table-actions";
 
 import { actionForKey, tableActions, typedCharacter } from "./table-actions";
@@ -85,5 +87,21 @@ describe("typedCharacter", () => {
     [press("a", { metaKey: true }), null],
   ])("reads %o as %s", (event, character) => {
     expect(typedCharacter(event)).toBe(character);
+  });
+});
+
+describe("actionForKey on Windows", () => {
+  it.each([
+    [press("s", { ctrlKey: true }), "save"],
+    [press("X", { ctrlKey: true, shiftKey: true }), "toggle-delete"],
+    [press("C", { ctrlKey: true, shiftKey: true }), "copy-row"],
+    [press("Backspace"), "set-null"],
+    [press("x", { ctrlKey: true }), null],
+    [press("s", { metaKey: true }), null],
+    [press("Backspace", { altKey: true }), null],
+    [press("s", { altKey: true, ctrlKey: true }), null],
+  ])("maps %o to %s", (event, action) => {
+    setPlatform("windows");
+    expect(actionForKey(event)).toBe(action);
   });
 });

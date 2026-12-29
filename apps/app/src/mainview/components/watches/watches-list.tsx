@@ -8,6 +8,7 @@ import { optionId } from "@/components/launcher/launcher-row";
 import { Pressable } from "@/components/motion/pressable";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useDelayedVisibility } from "@/hooks/use-delayed-visibility";
+import { keyText } from "@/lib/key-labels";
 import { staggerDelay, useMotionPreset } from "@/lib/motion";
 
 import type { WatchRowModel } from "./watch-status-row";
@@ -94,7 +95,7 @@ export function WatchesList({
   if (rows.length === 0) {
     return (
       <p className="px-4 py-6 type-body text-panel-muted" role="status">
-        Nothing watched yet. ⌘K on a widget → Watch…
+        {keyText("Nothing watched yet. ⌘K on a widget → Watch…")}
       </p>
     );
   }

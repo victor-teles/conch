@@ -9,6 +9,7 @@ import { LauncherFooter } from "@/components/launcher/launcher-footer";
 import { ViewHeader } from "@/components/launcher/view-header";
 import { Pressable } from "@/components/motion/pressable";
 import { useSources } from "@/components/sources/sources-provider";
+import { platformCopy } from "@/lib/platform-copy";
 
 import { AboutSection } from "./settings/about-section";
 import { AiSettingsSection } from "./settings/ai-settings-section";
@@ -69,7 +70,7 @@ export function SettingsView({
         </SettingsGroup>
         <SettingsGroup title="Background">
           <SettingRow
-            description="Widgets that refresh on their own, alert you, or sit in the menu bar."
+            description={`Widgets that refresh on their own, alert you, or sit in the ${platformCopy().tray}.`}
             label="Watching"
           >
             <Pressable

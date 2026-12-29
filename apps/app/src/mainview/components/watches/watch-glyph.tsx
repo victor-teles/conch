@@ -2,6 +2,8 @@ import { BellIcon, EyeIcon, GaugeIcon } from "lucide-react";
 
 import type { Watch } from "@/lib/ipc";
 
+import { platformCopy } from "@/lib/platform-copy";
+
 export type WatchGlyphKind = "alert" | "menuBar" | "watch";
 
 export const glyphKindOf = (
@@ -15,17 +17,18 @@ export const glyphKindOf = (
 
 const ICONS = { alert: BellIcon, menuBar: GaugeIcon, watch: EyeIcon };
 
-const LABELS: Record<WatchGlyphKind, string> = {
-  alert: "Has an alert",
-  menuBar: "Shown in the menu bar",
-  watch: "Watched",
+const labelOf = (kind: WatchGlyphKind): string => {
+  if (kind === "menuBar") {
+    return `Shown in the ${platformCopy().tray}`;
+  }
+  return kind === "alert" ? "Has an alert" : "Watched";
 };
 
 export function WatchGlyph({ kind }: { kind: WatchGlyphKind }) {
   const Icon = ICONS[kind];
   return (
     <Icon
-      aria-label={LABELS[kind]}
+      aria-label={labelOf(kind)}
       className="size-3 shrink-0 text-panel-muted"
       role="img"
     />

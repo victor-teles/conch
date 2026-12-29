@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { setPlatform } from "@/lib/platform";
+
 import { editorActions, editorKey } from "./editor-actions";
 
 const press = (key: string, held: Partial<KeyboardEvent> = {}) =>
@@ -60,5 +62,20 @@ describe("editor keys", () => {
     ["a", {}],
   ])("leaves %s with %o to the editor", (key, held) => {
     expect(press(key, held)).toBeNull();
+  });
+});
+
+describe("editor keys on Windows", () => {
+  const CTRL = { ctrlKey: true, metaKey: false };
+
+  it("runs with Ctrl and leaves AltGr and the Windows key alone", () => {
+    setPlatform("windows");
+    expect(press("Enter", CTRL)).toStrictEqual({ id: "run", kind: "action" });
+    expect(press("F", { ...CTRL, shiftKey: true })).toStrictEqual({
+      id: "format",
+      kind: "action",
+    });
+    expect(press("2", { ...CTRL, altKey: true })).toBeNull();
+    expect(press("Enter")).toBeNull();
   });
 });

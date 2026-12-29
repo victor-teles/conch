@@ -19,6 +19,7 @@ import {
   executeAction,
   prepareMiniAppAction,
 } from "@/lib/ipc";
+import { keyText } from "@/lib/key-labels";
 
 import { HeldLink } from "./held-link";
 
@@ -64,7 +65,7 @@ export function MiniAppActionView({ request, onBack }: MiniAppActionViewProps) {
     }
     if (preview.effect === "external") {
       setHeld(preview);
-      setNotice(`Press ↵ to open ${linkOf(preview)}`);
+      setNotice(`${keyText("Press ↵ to open")} ${linkOf(preview)}`);
       return;
     }
     run(preview.label, () => readyPreview(preview));

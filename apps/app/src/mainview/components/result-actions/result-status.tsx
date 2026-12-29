@@ -5,6 +5,7 @@ import { Pressable } from "@/components/motion/pressable";
 import { Reveal } from "@/components/motion/reveal";
 import { SwapText } from "@/components/motion/swap-text";
 import { useDelayedVisibility } from "@/hooks/use-delayed-visibility";
+import { platformCopy } from "@/lib/platform-copy";
 
 import type { ExportStatus } from "./use-result-export";
 
@@ -33,7 +34,7 @@ export function ResultStatus({
             className="rounded-[5px] px-1 text-foreground underline-offset-2 hover:underline"
             onClick={onReveal}
           >
-            Show in Finder
+            {`Show in ${platformCopy().fileManager}`}
           </Pressable>
         </Reveal>
       </span>

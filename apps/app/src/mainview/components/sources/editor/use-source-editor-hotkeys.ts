@@ -2,6 +2,8 @@ import type { KeyboardEvent } from "react";
 
 import { useCallback } from "react";
 
+import { primaryKey } from "@/lib/key-press";
+
 interface EditorHotkeys {
   onSave: () => void;
   onTest: () => void;
@@ -10,13 +12,14 @@ interface EditorHotkeys {
 export const useSourceEditorHotkeys = ({ onSave, onTest }: EditorHotkeys) =>
   useCallback(
     (event: KeyboardEvent<HTMLElement>) => {
-      if (!event.metaKey || event.defaultPrevented) {
+      if (event.defaultPrevented) {
         return;
       }
-      if (event.key === "s") {
+      const key = primaryKey(event);
+      if (key === "s") {
         event.preventDefault();
         onSave();
-      } else if (event.key === "t") {
+      } else if (key === "t") {
         event.preventDefault();
         onTest();
       }

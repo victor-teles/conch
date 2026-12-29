@@ -18,6 +18,7 @@ import { optionId } from "@/components/launcher/launcher-row";
 import { LauncherScrollArea } from "@/components/launcher/launcher-scroll-area";
 import { useListSelection } from "@/components/launcher/use-list-selection";
 import { useFlashMessage } from "@/hooks/use-flash-message";
+import { platformCopy } from "@/lib/platform-copy";
 import { useThemePreview, useThemeSnapshot } from "@/lib/theme/theme-store";
 
 import type { ThemeItem } from "./theme-items";
@@ -59,7 +60,7 @@ export function ThemesView({ selectedId, onEdit }: ThemesViewProps) {
         systemAppearance !== item.theme.appearance;
       flash(
         waits
-          ? `Used when your Mac is in ${item.theme.appearance} mode`
+          ? `Used when ${platformCopy().yourComputer} is in ${item.theme.appearance} mode`
           : `Using ${item.theme.name}`
       );
     },

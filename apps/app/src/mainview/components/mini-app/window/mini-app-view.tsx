@@ -16,6 +16,7 @@ import { useMiniAppRecord } from "@/components/mini-app/use-mini-app-record";
 import { Pressable } from "@/components/motion/pressable";
 import { getErrorMessage } from "@/lib/error-message";
 import { saveMiniApp, toggleLauncher } from "@/lib/ipc";
+import { ariaKeys } from "@/lib/key-labels";
 
 import { ChangePromptBar } from "./change-prompt-bar";
 import { ChangeSession } from "./change-session";
@@ -123,7 +124,7 @@ function MiniAppScreen({ app, onReplace }: MiniAppScreenProps) {
         updatedAt={runs.updatedAt}
       >
         <Pressable
-          aria-keyshortcuts="Meta+Shift+E"
+          aria-keyshortcuts={ariaKeys("Meta+Shift+E")}
           className="flex h-7 items-center gap-1.5 rounded-[7px] px-2 type-meta text-panel-muted hover:bg-row-hover hover:text-foreground"
           onClick={askChange}
         >

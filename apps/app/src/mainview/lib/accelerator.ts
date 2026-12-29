@@ -1,17 +1,26 @@
+import { isMac } from "./platform";
+
 type Modifier = "altKey" | "ctrlKey" | "metaKey" | "shiftKey";
 
 const MODIFIERS: Record<string, Modifier> = {
   alt: "altKey",
   cmd: "metaKey",
-  cmdorctrl: "metaKey",
   command: "metaKey",
-  commandorcontrol: "metaKey",
   control: "ctrlKey",
   ctrl: "ctrlKey",
   meta: "metaKey",
   option: "altKey",
   shift: "shiftKey",
   super: "metaKey",
+};
+
+const PRIMARY_NAMES = new Set(["cmdorctrl", "commandorcontrol"]);
+
+const modifierNamed = (name: string): Modifier | undefined => {
+  if (PRIMARY_NAMES.has(name)) {
+    return isMac() ? "metaKey" : "ctrlKey";
+  }
+  return MODIFIERS[name];
 };
 
 const NAMED_CODES: Record<string, string> = {
@@ -60,7 +69,7 @@ export const matchesAccelerator = (
     return false;
   }
   const required = new Set(
-    parts.slice(0, -1).map((part) => MODIFIERS[part.toLowerCase()])
+    parts.slice(0, -1).map((part) => modifierNamed(part.toLowerCase()))
   );
   const modifiers: Modifier[] = ["altKey", "ctrlKey", "metaKey", "shiftKey"];
   return (

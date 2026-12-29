@@ -2,6 +2,8 @@ import type { KeyboardEvent } from "react";
 
 import { useCallback } from "react";
 
+import { isDeleteShortcut, primaryKey } from "@/lib/key-press";
+
 interface UseWatchHotkeysOptions {
   onSave: () => void;
   onStop: (() => void) | null;
@@ -10,13 +12,10 @@ interface UseWatchHotkeysOptions {
 export const useWatchHotkeys = ({ onSave, onStop }: UseWatchHotkeysOptions) =>
   useCallback(
     (event: KeyboardEvent<HTMLElement>) => {
-      if (!event.metaKey) {
-        return;
-      }
-      if (event.key === "Enter") {
+      if (primaryKey(event) === "Enter") {
         event.preventDefault();
         onSave();
-      } else if (event.key === "Backspace" && onStop) {
+      } else if (isDeleteShortcut(event) && onStop) {
         event.preventDefault();
         onStop();
       }

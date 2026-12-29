@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent } from "react";
 
 import { matchesAccelerator } from "@/lib/accelerator";
+import { primaryKey } from "@/lib/key-press";
 
 interface UseBoardHotkeysOptions {
   launcherHotkey: string | null;
@@ -33,13 +34,11 @@ export const useBoardHotkeys = ({
       onToggleEdit();
       return;
     }
-    if (!event.metaKey) {
-      return;
-    }
-    if (event.key === "r") {
+    const key = primaryKey(event);
+    if (key === "r") {
       event.preventDefault();
       onRefresh();
-    } else if (event.key === "e") {
+    } else if (key === "e") {
       event.preventDefault();
       onToggleEdit();
     }

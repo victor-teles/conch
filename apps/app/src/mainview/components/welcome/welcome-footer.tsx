@@ -1,6 +1,7 @@
 import { Pressable } from "@/components/motion/pressable";
 import { Reveal } from "@/components/motion/reveal";
 import { Kbd } from "@/components/ui/kbd";
+import { ariaKeys, keyText } from "@/lib/key-labels";
 import { cn } from "@/lib/utils";
 
 import type { WelcomeFlow } from "./use-welcome-flow";
@@ -32,7 +33,7 @@ export function WelcomeFooter({ flow }: WelcomeFooterProps) {
       )}
       {step === "welcome" ? null : (
         <Pressable
-          aria-keyshortcuts="Meta+BracketLeft"
+          aria-keyshortcuts={ariaKeys("Meta+BracketLeft")}
           className={cn(BUTTON, "text-panel-muted hover:text-foreground")}
           onClick={flow.handleBack}
         >
@@ -55,7 +56,7 @@ export function WelcomeFooter({ flow }: WelcomeFooterProps) {
       >
         {primary.label}
         <Kbd className="bg-primary-foreground/15 text-primary-foreground">
-          ↵
+          {keyText("↵")}
         </Kbd>
       </Pressable>
     </footer>

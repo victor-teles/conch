@@ -26,6 +26,8 @@ import {
 import type { Ranked } from "@/lib/fuzzy-match";
 
 import { rankByTerms } from "@/lib/fuzzy-match";
+import { keyText } from "@/lib/key-labels";
+import { platformCopy } from "@/lib/platform-copy";
 
 import { SQL_PREFIX } from "./input-mode";
 
@@ -77,7 +79,7 @@ const newAppCommand = (run: () => void): LauncherCommand => ({
   id: "new-app",
   keywords: ["app", "tool", "panel", "build", "mini"],
   run,
-  subtitle: "Describe a small tool and press ↵ on Build an app",
+  subtitle: keyText("Describe a small tool and press ↵ on Build an app"),
   title: "New App",
 });
 
@@ -269,7 +271,7 @@ export const rootCommands = ({
     id: "reveal-log",
     keywords: ["log", "crash", "bug", "error", "debug", "diagnose"],
     run: revealLog,
-    subtitle: "Shows conch.log in Finder, to attach to a bug report",
+    subtitle: `Shows conch.log in ${platformCopy().fileManager}, to attach to a bug report`,
     title: "Reveal Log",
   },
   {

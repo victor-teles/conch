@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { setPlatform } from "@/lib/platform";
+
 import { moveCell, nextCell } from "./grid-cursor";
 
 const size = { columns: 3, rows: 4 };
@@ -31,5 +33,16 @@ describe("grid cursor", () => {
     expect(nextCell(at(1, 0), -1, size)).toStrictEqual(at(0, 2));
     expect(nextCell(at(3, 2), 1, size)).toStrictEqual(at(3, 2));
     expect(nextCell(at(0, 0), -1, size)).toStrictEqual(at(0, 0));
+  });
+});
+
+describe("grid cursor on Windows", () => {
+  it("jumps to the edge with Ctrl", () => {
+    setPlatform("windows");
+    const down = { ctrlKey: true, key: "ArrowDown", metaKey: false };
+    expect(moveCell(at(1, 1), down, size)).toStrictEqual(at(3, 1));
+    expect(moveCell(at(1, 1), press("ArrowDown", true), size)).toStrictEqual(
+      at(2, 1)
+    );
   });
 });

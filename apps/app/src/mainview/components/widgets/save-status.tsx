@@ -1,6 +1,7 @@
 import { CheckDraw } from "@/components/motion/check-draw";
 import { SwapText } from "@/components/motion/swap-text";
 import { useDelayedVisibility } from "@/hooks/use-delayed-visibility";
+import { keyText } from "@/lib/key-labels";
 
 import type { SavePhase } from "./use-ask-save";
 
@@ -10,7 +11,7 @@ const labelFor = (phase: SavePhase, findingShown: boolean): string | null => {
       return "Saving…";
     }
     case "saved": {
-      return "Saved · ⌥⏎ to run";
+      return keyText("Saved · ⌥⏎ to run");
     }
     case "finding": {
       return findingShown ? "Finding inputs…" : null;
@@ -20,7 +21,7 @@ const labelFor = (phase: SavePhase, findingShown: boolean): string | null => {
     }
     case "failed": {
       return phase.during === "inputs"
-        ? `${phase.message} ⌘S saves without inputs.`
+        ? `${phase.message} ${keyText("⌘S saves without inputs.")}`
         : phase.message;
     }
     default: {

@@ -3,6 +3,7 @@ import { userEvent } from "vitest/browser";
 
 import type { Watch, Widget } from "@/lib/ipc";
 
+import { setPlatform } from "@/lib/platform";
 import { makeConnection } from "@/test/connection-fixture";
 import { mockLauncherIpc, renderWithConnections } from "@/test/launcher-ipc";
 import { makeKpiWidget, makeStatus, makeWatch } from "@/test/watch-fixtures";
@@ -213,5 +214,25 @@ describe("watchView", () => {
     await expect
       .element(screen.getByText("This widget no longer exists."))
       .toBeVisible();
+  });
+});
+
+describe("watchView on Windows", () => {
+  it("names the system tray and stops only with Ctrl+Shift+X", async () => {
+    setPlatform("windows");
+    const { ipc, screen } = setup({
+      watches: [makeWatch({ alert: { kind: "below", threshold: 50_000 } })],
+    });
+    await expect
+      .element(screen.getByRole("checkbox", { name: "Show in system tray" }))
+      .toBeVisible();
+    await screen.getByRole("textbox", { name: "Alert when below" }).click();
+    await userEvent.keyboard(
+      "{Control>}{Backspace}{/Control}{Control>}{Backspace}{/Control}"
+    );
+    expect(ipc.deleteWatch).not.toHaveBeenCalled();
+    const remove = "{Control>}{Shift>}X{/Shift}{/Control}";
+    await userEvent.keyboard(remove + remove);
+    await expect.poll(() => ipc.deleteWatch.mock.calls.length).toBe(1);
   });
 });

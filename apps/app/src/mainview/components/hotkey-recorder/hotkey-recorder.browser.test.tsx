@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import { userEvent } from "vitest/browser";
 
+import { setPlatform } from "@/lib/platform";
 import { mockIpc } from "@/test/ipc-mock";
 
 import { HotkeyRecorder } from "./hotkey-recorder";
@@ -178,5 +179,39 @@ describe("hotkeyRecorder", () => {
     await expect
       .element(screen.getByRole("button", { name: "Reset to ⌥⇧Space" }))
       .not.toBeInTheDocument();
+  });
+});
+
+describe("hotkeyRecorder on Windows", () => {
+  it("names the held keys and keeps the spelling bun expects", async () => {
+    setPlatform("windows");
+    const { onChange, recorder, screen } = renderRecorder();
+    await expect
+      .element(recorder)
+      .toHaveAccessibleName("Hotkey Alt Shift Space. Press to change it.");
+    await recorder.click();
+    await userEvent.keyboard("{Control>}{Alt>}");
+    await expect
+      .element(screen.getByLabelText("Ctrl Alt", { exact: true }))
+      .toBeVisible();
+    await userEvent.keyboard("k{/Alt}{/Control}");
+    expect(onChange).toHaveBeenCalledExactlyOnceWith("Control+Option+K");
+    await expect
+      .element(screen.getByLabelText("Ctrl Alt K", { exact: true }))
+      .toBeVisible();
+    await expect
+      .element(screen.getByRole("button", { name: "Reset to Alt+Shift+Space" }))
+      .toBeVisible();
+  });
+
+  it("records the Windows key as Command", async () => {
+    setPlatform("windows");
+    const { onChange, recorder, screen } = renderRecorder();
+    await recorder.click();
+    await userEvent.keyboard("{Meta>}j{/Meta}");
+    expect(onChange).toHaveBeenCalledExactlyOnceWith("Command+J");
+    await expect
+      .element(screen.getByLabelText("Win J", { exact: true }))
+      .toBeVisible();
   });
 });

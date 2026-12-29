@@ -5,6 +5,7 @@ import { ConnectFormPanel } from "@/components/welcome/connect/connect-form-pane
 import { ConnectStatus } from "@/components/welcome/connect/connect-status";
 import { useWelcomeConnect } from "@/components/welcome/connect/use-welcome-connect";
 import { StepHeading } from "@/components/welcome/step-heading";
+import { platformCopy } from "@/lib/platform-copy";
 
 interface ConnectStepProps {
   connection: ConnectedDatabase | null;
@@ -22,7 +23,7 @@ export function ConnectStep({ connection, onConnected }: ConnectStepProps) {
   return (
     <div className="flex flex-col gap-6">
       <StepHeading
-        description="Paste a connection URL or choose an engine. Your credentials stay on this Mac."
+        description={`Paste a connection URL or choose an engine. Your credentials stay on ${platformCopy().thisComputer}.`}
         focusKey={view.kind === "form" ? null : panel}
       >
         Connect your database

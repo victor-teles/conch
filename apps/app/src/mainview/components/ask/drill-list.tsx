@@ -11,6 +11,7 @@ import {
   actionItemId,
 } from "@/components/launcher/actions/action-menu-item";
 import { useListSelection } from "@/components/launcher/use-list-selection";
+import { primaryKey } from "@/lib/key-press";
 import { useMotionPreset } from "@/lib/motion";
 
 export interface DrillItem extends MenuAction {
@@ -58,7 +59,7 @@ export function DrillList({ items, onPick, onClose }: DrillListProps) {
         }
         return;
       }
-      const toggled = event.key === "d" && event.metaKey;
+      const toggled = primaryKey(event) === "d";
       if (event.key === "Escape" || event.key === "Tab" || toggled) {
         event.preventDefault();
         event.stopPropagation();

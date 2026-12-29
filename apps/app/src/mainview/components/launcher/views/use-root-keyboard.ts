@@ -7,6 +7,13 @@ import type { InputMode } from "@/components/launcher/input-mode";
 import type { FooterHint } from "@/components/launcher/launcher-footer";
 import type { RootAlert } from "@/components/watches/use-alerts";
 
+import {
+  hasPrimary,
+  isRemoveShortcut,
+  listStep,
+  primaryKey,
+} from "@/lib/key-press";
+
 import type { RootItem } from "./root-items";
 
 import { isShownAnswer } from "./root-items";
@@ -22,16 +29,6 @@ const COLUMNS_HINT: FooterHint = { keys: ["⌘", "↓"], label: "Columns" };
 const DISMISS_HINT: FooterHint = { keys: ["⌫"], label: "Dismiss" };
 const DISCARD_HINT: FooterHint = { keys: ["⌃", "X"], label: "Discard" };
 const REMOVE_KEYS = ["⌃", "X"] as const;
-
-const movementFor = (event: KeyboardEvent<HTMLInputElement>): number => {
-  if (event.key === "ArrowDown" || (event.ctrlKey && event.key === "n")) {
-    return 1;
-  }
-  if (event.key === "ArrowUp" || (event.ctrlKey && event.key === "p")) {
-    return -1;
-  }
-  return 0;
-};
 
 export interface ModeKeys {
   commit: ((item: RootItem) => void) | null;
@@ -90,7 +87,7 @@ const runMetaShortcut = (
   event: KeyboardEvent<HTMLInputElement>,
   shortcuts: Readonly<Record<string, () => void>>
 ): void => {
-  const run = event.metaKey ? shortcuts[event.key] : undefined;
+  const run = shortcuts[primaryKey(event) ?? ""];
   if (run) {
     event.preventDefault();
     run();
@@ -119,12 +116,12 @@ export const useRootKeyboard = ({
         onDismissAlert(alert);
         return;
       }
-      if (event.ctrlKey && event.key === "x" && selected) {
+      if (isRemoveShortcut(event) && selected) {
         event.preventDefault();
         onRowShortcut(selected, REMOVE_KEYS);
         return;
       }
-      if (event.key === "ArrowDown" && event.metaKey && focusDetail) {
+      if (primaryKey(event) === "ArrowDown" && focusDetail) {
         event.preventDefault();
         focusDetail();
         return;
@@ -134,7 +131,7 @@ export const useRootKeyboard = ({
         commit(selected);
         return;
       }
-      const delta = movementFor(event);
+      const delta = listStep(event);
       if (delta !== 0) {
         event.preventDefault();
         move(delta);
@@ -142,7 +139,7 @@ export const useRootKeyboard = ({
       }
       if (event.key === "Enter") {
         event.preventDefault();
-        runEnter(event.metaKey, selected, onRun, onRunSecond);
+        runEnter(hasPrimary(event), selected, onRun, onRunSecond);
         return;
       }
       if (event.key === "Tab" && !event.shiftKey && hasInputs(selected)) {
