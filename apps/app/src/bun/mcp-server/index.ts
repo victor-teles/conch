@@ -176,6 +176,9 @@ export const createMcpServerHost = (deps: McpHostDeps) => {
     },
 
     async copyClientConfig(kind: McpClientKind): Promise<void> {
+      if (!deps.supported) {
+        throw new DbError("MCP_UNSUPPORTED", UNSUPPORTED_PLATFORM);
+      }
       // macOS runs a quarantined app from a random read-only path that
       // changes on every launch, so a copied bridge path would stop working.
       if (deps.paths.bridgePath.includes("/AppTranslocation/")) {
