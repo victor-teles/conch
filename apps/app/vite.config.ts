@@ -70,6 +70,8 @@ export default defineConfig({
       reporter: ["text", "lcov", "html"],
       reportsDirectory: "./coverage",
     },
+    // Empty so tests on Windows never reach the real app data folder.
+    env: { LOCALAPPDATA: "" },
     // Animated browser tests oversubscribe Chromium past ~4 parallel files and
     // Playwright then sees springs as never-stable; 4 matches the CI runners.
     maxWorkers: 4,
