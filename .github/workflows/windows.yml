@@ -22,6 +22,52 @@ defaults:
     shell: bash
 
 jobs:
+  test-windows:
+    name: Test on Windows
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.4"
+
+      - name: Cache Electrobun toolchain
+        uses: actions/cache@v4
+        with:
+          path: ~/.hutch
+          key: hutch-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('bun.lock') }}
+
+      - name: Install dependencies
+        id: install
+        run: bun install --frozen-lockfile
+
+      - name: Key protection with real DPAPI
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        working-directory: packages/core
+        run: bun run test:windows
+
+      - name: Core
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        working-directory: packages/core
+        run: bun run test
+
+      - name: Drivers
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        working-directory: packages/drivers
+        run: bun run test
+
+      - name: DuckDB driver
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        working-directory: packages/drivers-duckdb
+        run: bun run test
+
+      - name: App, bun side
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        working-directory: apps/app
+        run: bunx vitest run --project unit src/bun
+
   build-windows:
     name: Build Windows (x64, unsigned)
     runs-on: windows-2025
@@ -102,4 +148,30 @@ jobs:
           path: apps/app/artifacts/${{ steps.output.outputs.installer }}
           compression-level: 0
           if-no-files-found: error
+          retention-days: 14
+
+      - name: Start the app and use it
+        shell: pwsh
+        timeout-minutes: 12
+        working-directory: apps/app
+        env:
+          BUNDLE: ${{ steps.output.outputs.bundle }}
+          INSTALLER: ${{ steps.output.outputs.installer }}
+        run: >-
+          ./scripts/windows-smoke/run.ps1
+          -Bundle "$PWD/artifacts/$env:BUNDLE"
+          -InstallerZip "$PWD/artifacts/$env:INSTALLER"
+          -OutDir "$PWD/smoke-results"
+
+      # The log and screenshots only: never the key or the encrypted files.
+      - name: Upload the smoke test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-smoke
+          path: |
+            apps/app/smoke-results/*.log
+            apps/app/smoke-results/*.json
+            apps/app/smoke-results/*.png
+          if-no-files-found: warn
           retention-days: 14

@@ -70,3 +70,4 @@ storybook-static
 /.hutch/
 /artifacts/
 /.cottontail-tmp/
+/smoke-results/
