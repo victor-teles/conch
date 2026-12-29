@@ -235,9 +235,14 @@ try {
     $pointerOver = Get-WindowPixels (Open-Launcher)
     Check "opening under a still pointer keeps the selection" (-not (Test-Changed $pointerAway $pointerOver))
     Save-Shot "resting-pointer"
-    [Desktop]::Move($x + 4, $y + 2)
+    # The first move only tells the app where the pointer rests.
+    foreach ($step in 1..5) {
+      [Desktop]::Move($x + 2 * $step, $y + $step)
+      Start-Sleep -Milliseconds 50
+    }
     Start-Sleep -Seconds 1
     Check "moving the pointer picks a row" (Test-Changed $pointerOver (Get-WindowPixels $launcher))
+    Save-Shot "moved-pointer"
     Close-Launcher | Out-Null
   }
 
